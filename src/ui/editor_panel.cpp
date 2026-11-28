@@ -229,6 +229,75 @@ namespace {
 		return action;
 	}
 
+	// Right click on an emitter or label header: the same actions as its buttons, also while it is collapsed
+	ItemAction itemContextMenu(bool canDuplicate) {
+		ItemAction action = ItemAction::None;
+		if (ImGui::BeginPopupContextItem("##itemMenu")) {
+			if (canDuplicate && ImGui::MenuItem("Duplicate")) {
+				action = ItemAction::Duplicate;
+			}
+			if (ImGui::MenuItem("Remove")) {
+				action = ItemAction::Remove;
+			}
+			ImGui::EndPopup();
+		}
+		return action;
+	}
+
+	// Scene tab state between frames: the header to open (and scroll to) on the next frame, e.g. a new item
+	struct SceneUi {
+		int openEmitterId = -1;
+		int openLabel = -1; // index
+	};
+
+	SceneUi& sceneUi() {
+		static SceneUi ui;
+		return ui;
+	}
+
+	// SetNextItemOpen + scroll for the header about to be drawn if it is the one to open
+	void openIfRequested(int& requested, int current) {
+		if (requested == current) {
+			ImGui::SetNextItemOpen(true);
+			ImGui::SetScrollHereY();
+			requested = -1;
+		}
+	}
+
+	void addEmitter(UiModule::AppController& controller) {
+		SceneDescription scene = controller.sceneDoc().data;
+		EmitterDesc added;
+		added.id = scene.nextEmitterId();
+		added.shape = ConeShape{.pos = {-7.f, 0.f}};
+		added.rays = 10;
+		added.style = scene.emitters.empty() ? SceneModule::kDefaultStyleName : scene.emitters.front().style;
+		scene.emitters.push_back(added);
+		sceneUi().openEmitterId = added.id;
+		controller.editScene(std::move(scene));
+	}
+
+	void addLabel(UiModule::AppController& controller) {
+		SceneDescription scene = controller.sceneDoc().data;
+		LabelDesc added;
+		added.text = "Label";
+		scene.labels.push_back(added);
+		sceneUi().openLabel = static_cast<int>(scene.labels.size()) - 1;
+		controller.editScene(std::move(scene));
+	}
+
+	// Row of buttons above the scrolling scene contents
+	void drawSceneToolbar(UiModule::AppController& controller) {
+		const float half = halfWidth();
+		if (ImGui::Button("+ Emitter", {half, 0.f})) {
+			addEmitter(controller);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("+ Label", {half, 0.f})) {
+			addLabel(controller);
+		}
+		ImGui::Separator();
+	}
+
 	void drawEmitters(UiModule::AppController& controller) {
 		SceneDescription scene = controller.sceneDoc().data;
 		const std::vector<std::string> styles = styleNames(scene, controller.stylesDoc().data);
@@ -238,15 +307,20 @@ namespace {
 		for (std::size_t i = 0; i < scene.emitters.size(); ++i) {
 			EmitterDesc& e = scene.emitters[i];
 			ImGui::PushID(e.id);
+			openIfRequested(sceneUi().openEmitterId, e.id);
 			const std::string header =
 					"Emitter #" + std::to_string(e.id) + " (" + shapeName(e.shape) + ")###emitter";
-			if (ImGui::CollapsingHeader(header.c_str())) {
+			const bool open = ImGui::CollapsingHeader(header.c_str());
+			ItemAction itemAction = itemContextMenu(true);
+			if (open) {
 				changed |= drawEmitterFields(e, styles);
-				const ItemAction itemAction = drawItemButtons(true);
-				if (itemAction != ItemAction::None) {
-					action = itemAction;
-					actionIndex = i;
+				if (const ItemAction button = drawItemButtons(true); button != ItemAction::None) {
+					itemAction = button;
 				}
+			}
+			if (itemAction != ItemAction::None) {
+				action = itemAction;
+				actionIndex = i;
 			}
 			ImGui::PopID();
 		}
@@ -254,19 +328,14 @@ namespace {
 			EmitterDesc copy = scene.emitters[actionIndex];
 			copy.id = scene.nextEmitterId();
 			scene.emitters.insert(scene.emitters.begin() + static_cast<std::ptrdiff_t>(actionIndex) + 1, copy);
+			sceneUi().openEmitterId = copy.id;
 			changed = true;
 		} else if (action == ItemAction::Remove) {
 			scene.emitters.erase(scene.emitters.begin() + static_cast<std::ptrdiff_t>(actionIndex));
 			changed = true;
 		}
-		if (ImGui::Button("Add emitter", {-1.f, 0.f})) {
-			EmitterDesc added;
-			added.id = scene.nextEmitterId();
-			added.shape = ConeShape{.pos = {-7.f, 0.f}};
-			added.rays = 10;
-			added.style = scene.emitters.empty() ? SceneModule::kDefaultStyleName : scene.emitters.front().style;
-			scene.emitters.push_back(added);
-			changed = true;
+		if (scene.emitters.empty()) {
+			ImGui::TextDisabled("No emitters.");
 		}
 		if (changed) {
 			controller.editScene(std::move(scene));
@@ -280,14 +349,20 @@ namespace {
 		for (std::size_t i = 0; i < scene.labels.size(); ++i) {
 			LabelDesc& label = scene.labels[i];
 			ImGui::PushID(static_cast<int>(i));
+			openIfRequested(sceneUi().openLabel, static_cast<int>(i));
 			const std::string header = "Label " + std::to_string(i + 1) + "###label";
-			if (ImGui::CollapsingHeader(header.c_str())) {
+			const bool open = ImGui::CollapsingHeader(header.c_str());
+			ItemAction itemAction = itemContextMenu(false);
+			if (open) {
 				changed |= textInput("Text", label.text);
 				changed |= dragVec2("Position", label.pos);
 				changed |= ImGui::ColorEdit3("Color", &label.color.x);
 				if (drawItemButtons(false) == ItemAction::Remove) {
-					removeIndex = static_cast<int>(i);
+					itemAction = ItemAction::Remove;
 				}
+			}
+			if (itemAction == ItemAction::Remove) {
+				removeIndex = static_cast<int>(i);
 			}
 			ImGui::PopID();
 		}
@@ -295,11 +370,8 @@ namespace {
 			scene.labels.erase(scene.labels.begin() + removeIndex);
 			changed = true;
 		}
-		if (ImGui::Button("Add label", {-1.f, 0.f})) {
-			LabelDesc added;
-			added.text = "Label";
-			scene.labels.push_back(added);
-			changed = true;
+		if (scene.labels.empty()) {
+			ImGui::TextDisabled("No labels.");
 		}
 		if (changed) {
 			controller.editScene(std::move(scene));
@@ -619,6 +691,7 @@ void UiModule::drawEditorPanel(AppController& controller) {
 	if (ImGui::Begin("Editor", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
 		if (ImGui::BeginTabBar("##editorTabs")) {
 			if (ImGui::BeginTabItem(tabLabel("Scene", controller.sceneDoc().dirty(), "scene").c_str())) {
+				drawSceneToolbar(controller);
 				scrollingContent([&] { drawSceneTab(controller); });
 				ImGui::EndTabItem();
 			}
