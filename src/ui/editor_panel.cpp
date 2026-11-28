@@ -323,31 +323,244 @@ namespace {
 		return changed;
 	}
 
+	using StyleScope = UiModule::AppController::StyleScope;
+
+	// Styles tab state that lives between frames. Styles are identified as "local:<name>" or
+	// "shared:<name>" (see styleId)
+	struct StylesUi {
+		std::string openId; // header to open on the next frame (a new or renamed style)
+		std::string focusId; // name field to focus on the next frame (a new style)
+		std::string renameId; // name field being edited...
+		std::string renameText; // ...and its text
+		int renameFrame = 0; // the last frame the field was active
+		std::string errorId; // the last refused rename...
+		std::string error; // ...and why
+	};
+
+	StylesUi& stylesUi() {
+		static StylesUi ui;
+		return ui;
+	}
+
+	std::string styleId(StyleScope scope, const std::string& name) {
+		return (scope == StyleScope::Scene ? "local:" : "shared:") + name;
+	}
+
+	// What the styles tab asked for this frame; applied after the list is drawn, since it changes the list
+	struct StyleAction {
+		enum class Kind { Rename, Copy, Move, Remove } kind;
+		StyleScope scope; // of the style acted on
+		std::string name, newName;
+	};
+
+	StyleScope otherScope(StyleScope scope) {
+		return scope == StyleScope::Scene ? StyleScope::Shared : StyleScope::Scene;
+	}
+
+	// A style action as a menu item or a button of `width`, with its tooltip (shown even when disabled)
+	bool styleActionItem(bool asMenu, const char* label, bool enabled, const char* tooltip, float width = 0.f) {
+		bool clicked;
+		if (asMenu) {
+			clicked = ImGui::MenuItem(label, nullptr, false, enabled);
+		} else {
+			ImGui::BeginDisabled(!enabled);
+			clicked = ImGui::Button(label, {width, 0.f});
+			ImGui::EndDisabled();
+		}
+		ImGui::SetItemTooltip("%s", tooltip);
+		return clicked;
+	}
+
+	// Copy, move and remove of one style: buttons under its fields, or the items of its header's context
+	// menu. `nameTaken`: the other scope has a style of this name, so copy and move are disabled
+	void drawStyleActions(
+		StyleScope scope, const std::string& name, bool nameTaken, bool asMenu, std::optional<StyleAction>& action
+	) {
+		using Kind = StyleAction::Kind;
+		const bool toShared = scope == StyleScope::Scene;
+		const char* taken = toShared ? "Среди общих уже есть стиль с этим именем" : "В сценарии уже есть стиль с этим именем";
+		const float half = asMenu ? 0.f : halfWidth();
+		if (styleActionItem(
+			asMenu, toShared ? "Скопировать в общие" : "Скопировать в сценарий", !nameTaken,
+			nameTaken ? taken : toShared
+									? "Стиль станет доступен всем сценариям, этот останется в сценарии"
+									: "Копия в сценарии перекроет общий стиль только здесь",
+			half
+		)) {
+			action = StyleAction{Kind::Copy, scope, name, {}};
+		}
+		if (!asMenu) {
+			ImGui::SameLine();
+		}
+		if (styleActionItem(
+			asMenu, toShared ? "Перенести в общие" : "Перенести в сценарий", !nameTaken,
+			nameTaken ? taken : toShared
+									? "Источники сценария продолжат ссылаться на него по имени"
+									: "Другие сценарии с этим стилем потеряют его",
+			half
+		)) {
+			action = StyleAction{Kind::Move, scope, name, {}};
+		}
+		if (asMenu) {
+			ImGui::Separator();
+		}
+		if (styleActionItem(
+			asMenu, "Удалить", true,
+			toShared
+				? "Источники с этим стилем получат общий стиль с тем же именем или стиль по умолчанию"
+				: "Сценарии с этим стилем получат стиль по умолчанию",
+			-1.f
+		)) {
+			action = StyleAction{Kind::Remove, scope, name, {}};
+		}
+	}
+
+	// Right click on a style header: the same actions as its buttons, also while it is collapsed
+	void styleContextMenu(StyleScope scope, const std::string& name, bool nameTaken, std::optional<StyleAction>& action) {
+		if (ImGui::BeginPopupContextItem("##styleMenu")) {
+			drawStyleActions(scope, name, nameTaken, true, action);
+			ImGui::EndPopup();
+		}
+	}
+
+	// The name of a style as a text field. The name changes only when the field is left (Enter or a
+	// click elsewhere), so the style keeps its place and header while typing; Escape restores it.
+	// Returns the new name when the field is left
+	std::optional<std::string> styleNameField(const std::string& id, const std::string& name) {
+		StylesUi& ui = stylesUi();
+		std::string text = ui.renameId == id ? ui.renameText : name;
+		if (ui.focusId == id) {
+			ImGui::SetKeyboardFocusHere();
+			ui.focusId.clear();
+		}
+		textInput("Имя", text);
+		std::optional<std::string> result;
+		if (ImGui::IsItemActive()) {
+			if (ui.renameId != id && ui.errorId == id) {
+				ui.errorId.clear(); // a new attempt
+			}
+			ui.renameId = id;
+			ui.renameText = text;
+			ui.renameFrame = ImGui::GetFrameCount();
+		} else if (ui.renameId == id) {
+			// Left this frame: `text` is the typed name, or the old one if Escape reverted it. A field
+			// that vanished while active (header or tab closed) drops its text
+			if (ui.renameFrame == ImGui::GetFrameCount() - 1) {
+				result = text;
+			}
+			ui.renameId.clear();
+		}
+		if (ui.errorId == id) {
+			ImGui::TextColored(kErrorColor, "%s", ui.error.c_str());
+		}
+		return result;
+	}
+
+	// One style as a collapsing header with its name, fields and action buttons, and a context menu with
+	// the same actions; a rename or an action is returned through `action`
+	bool drawStyleEntry(
+		StyleScope scope, const std::string& name, Style& style, bool nameTaken, std::optional<StyleAction>& action
+	) {
+		StylesUi& ui = stylesUi();
+		const std::string id = styleId(scope, name);
+		ImGui::PushID(id.c_str());
+		if (ui.openId == id) {
+			ImGui::SetNextItemOpen(true);
+			ImGui::SetScrollHereY();
+			ui.openId.clear();
+		}
+		const char* where = scope == StyleScope::Scene ? " (сценарий)" : " (общий)";
+		bool changed = false;
+		const bool open = ImGui::CollapsingHeader((name + where + "###style").c_str());
+		styleContextMenu(scope, name, nameTaken, action);
+		if (open) {
+			if (auto newName = styleNameField(id, name); newName && *newName != name) {
+				action = StyleAction{StyleAction::Kind::Rename, scope, name, *newName};
+			}
+			changed = drawStyleFields(style);
+			drawStyleActions(scope, name, nameTaken, false, action);
+		}
+		ImGui::PopID();
+		return changed;
+	}
+
+	void addStyle(UiModule::AppController& controller, StyleScope scope) {
+		StylesUi& ui = stylesUi();
+		const std::string name = controller.addStyle(scope);
+		ui.openId = ui.focusId = styleId(scope, name);
+	}
+
+	void applyStyleAction(UiModule::AppController& controller, const StyleAction& action) {
+		StylesUi& ui = stylesUi();
+		const std::string sourceId = styleId(action.scope, action.name);
+		std::optional<std::string> error;
+		switch (action.kind) {
+			case StyleAction::Kind::Remove:
+				error = controller.removeStyle(action.scope, action.name);
+				break;
+			case StyleAction::Kind::Rename:
+				error = controller.renameStyle(action.scope, action.name, action.newName);
+				if (!error) {
+					ui.openId = styleId(action.scope, action.newName); // the header id follows the name
+				}
+				break;
+			case StyleAction::Kind::Copy:
+			case StyleAction::Kind::Move:
+				error = action.kind == StyleAction::Kind::Copy
+							? controller.copyStyle(action.scope, action.name)
+							: controller.moveStyle(action.scope, action.name);
+				if (!error) {
+					ui.openId = styleId(otherScope(action.scope), action.name);
+				}
+				break;
+		}
+		if (error) {
+			ui.errorId = sourceId;
+			ui.error = std::move(*error);
+		} else if (ui.errorId == sourceId) {
+			ui.errorId.clear();
+		}
+	}
+
+	// Row of buttons above the scrolling list of styles
+	void drawStylesToolbar(UiModule::AppController& controller) {
+		const float half = halfWidth();
+		if (ImGui::Button("+ Стиль сценария", {half, 0.f})) {
+			addStyle(controller, StyleScope::Scene);
+		}
+		ImGui::SetItemTooltip("Сохраняется со сценарием, перекрывает общий стиль с тем же именем");
+		ImGui::SameLine();
+		if (ImGui::Button("+ Общий стиль", {half, 0.f})) {
+			addStyle(controller, StyleScope::Shared);
+		}
+		ImGui::SetItemTooltip("Сохраняется в config/styles.toml, доступен всем сценариям");
+		ImGui::Separator();
+	}
+
 	void drawStylesTab(UiModule::AppController& controller) {
 		drawSaveError(controller.stylesDoc().saveError);
 		SceneDescription scene = controller.sceneDoc().data;
 		StyleMap shared = controller.stylesDoc().data;
 		bool sceneChanged = false;
 		bool sharedChanged = false;
+		std::optional<StyleAction> action;
 		for (auto& [name, style]: scene.localStyles) {
-			ImGui::PushID(("local:" + name).c_str());
-			if (ImGui::CollapsingHeader((name + " (сценарий)###style").c_str())) {
-				sceneChanged |= drawStyleFields(style);
-			}
-			ImGui::PopID();
+			sceneChanged |= drawStyleEntry(StyleScope::Scene, name, style, shared.contains(name), action);
 		}
 		for (auto& [name, style]: shared) {
-			ImGui::PushID(("shared:" + name).c_str());
-			if (ImGui::CollapsingHeader((name + " (общий)###style").c_str())) {
-				sharedChanged |= drawStyleFields(style);
-			}
-			ImGui::PopID();
+			sharedChanged |= drawStyleEntry(StyleScope::Shared, name, style, scene.localStyles.contains(name), action);
+		}
+		if (scene.localStyles.empty() && shared.empty()) {
+			ImGui::TextDisabled("Стилей нет.");
 		}
 		if (sceneChanged) {
 			controller.editScene(std::move(scene));
 		}
 		if (sharedChanged) {
 			controller.editStyles(std::move(shared));
+		}
+		if (action) {
+			applyStyleAction(controller, *action);
 		}
 		ImGui::Separator();
 		ImGui::TextDisabled("Стили сценария сохраняются вместе со сценарием.");
@@ -384,6 +597,16 @@ namespace {
 	std::string tabLabel(const char* title, bool dirty, const char* id) {
 		return std::string(title) + (dirty ? " *" : "") + "###" + id;
 	}
+
+	// The tab's contents in a child that fills the rest of the window and scrolls on its own, so the
+	// tabs (and anything drawn before) stay in place
+	template<class Draw>
+	void scrollingContent(Draw draw) {
+		if (ImGui::BeginChild("##content")) {
+			draw();
+		}
+		ImGui::EndChild();
+	}
 } // namespace
 
 void UiModule::drawEditorPanel(AppController& controller) {
@@ -396,15 +619,16 @@ void UiModule::drawEditorPanel(AppController& controller) {
 	if (ImGui::Begin("Редактор", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
 		if (ImGui::BeginTabBar("##editorTabs")) {
 			if (ImGui::BeginTabItem(tabLabel("Сцена", controller.sceneDoc().dirty(), "scene").c_str())) {
-				drawSceneTab(controller);
+				scrollingContent([&] { drawSceneTab(controller); });
 				ImGui::EndTabItem();
 			}
 			if (ImGui::BeginTabItem(tabLabel("Стили", controller.stylesDoc().dirty(), "styles").c_str())) {
-				drawStylesTab(controller);
+				drawStylesToolbar(controller);
+				scrollingContent([&] { drawStylesTab(controller); });
 				ImGui::EndTabItem();
 			}
 			if (ImGui::BeginTabItem(tabLabel("Настройки", controller.settingsDoc().dirty(), "settings").c_str())) {
-				drawSettingsTab(controller);
+				scrollingContent([&] { drawSettingsTab(controller); });
 				ImGui::EndTabItem();
 			}
 			ImGui::EndTabBar();

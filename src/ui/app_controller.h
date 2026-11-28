@@ -101,6 +101,33 @@ namespace UiModule {
 
 		void editStyles(SceneModule::StyleMap styles);
 
+		// Where a style lives: in the scenario (saved with it, overrides a shared one of the same
+		// name) or in styles.toml
+		enum class StyleScope { Scene, Shared };
+
+		// Adds a default style to the scene's local styles or the shared ones, as an edit of that
+		// document. Its name ("new_style", "new_style_2"...) is in neither of them; returns the name
+		std::string addStyle(StyleScope scope);
+
+		// Renames a style of that scope. Emitters of the scene that use a renamed local style follow it;
+		// a shared style is also used by other scenario files, so references to it stay as they are.
+		// Returns why it was not renamed: an empty name, a name taken in that scope, or no such style
+		[[nodiscard]] std::optional<std::string>
+		renameStyle(StyleScope scope, const std::string& from, const std::string& to);
+
+		// Copies a style of scope `from` to the other scope under the same name (a scene style made
+		// shared, or a shared one overridden in the scene). Returns why not: no such style, or the name
+		// is taken in the other scope
+		[[nodiscard]] std::optional<std::string> copyStyle(StyleScope from, const std::string& name);
+
+		// copyStyle and removing the source. References keep the name, so the scene's emitters keep
+		// their look; other scenarios that used a shared style moved into this scene lose it
+		[[nodiscard]] std::optional<std::string> moveStyle(StyleScope from, const std::string& name);
+
+		// Removes a style of that scope. References keep the name: emitters fall back to a shared style
+		// of that name or the default style, with a warning. Returns why not: no such style
+		[[nodiscard]] std::optional<std::string> removeStyle(StyleScope scope, const std::string& name);
+
 		void editSettings(SceneModule::Settings settings);
 
 		// The save* calls refuse data the loaders would reject (the scene is checked against the
@@ -138,6 +165,8 @@ namespace UiModule {
 		std::vector<std::string> m_warnings;
 
 		void updateWarnings();
+
+		std::optional<std::string> transferStyle(StyleScope from, const std::string& name, bool removeSource);
 
 		// Records the outcome of a save of `doc`
 		template<class T, class Result>

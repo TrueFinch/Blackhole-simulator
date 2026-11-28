@@ -276,4 +276,182 @@ TEST_CASE("Documents") {
 		CHECK_FALSE(controller.stylesDoc().saveError);
 		CHECK_FALSE(controller.lastError());
 	}
+
+	SECTION("Added styles go to their document and save with it") {
+		using Scope = AppController::StyleScope;
+		TempData data;
+		AppController controller(data.paths);
+
+		CHECK(controller.addStyle(Scope::Scene) == "new_style");
+		CHECK(controller.sceneDoc().data.localStyles.at("new_style") == SceneModule::Style{});
+		CHECK(controller.sceneDoc().dirty());
+		CHECK_FALSE(controller.stylesDoc().dirty());
+
+		// A free name is free in both scopes, so a new style never shadows or is shadowed by accident
+		CHECK(controller.addStyle(Scope::Shared) == "new_style_2");
+		CHECK(controller.stylesDoc().data.contains("new_style_2"));
+		CHECK(controller.stylesDoc().dirty());
+		CHECK(controller.addStyle(Scope::Scene) == "new_style_3");
+
+		REQUIRE(controller.saveScenario());
+		REQUIRE(controller.saveStyles());
+		AppController reopened(data.paths);
+		CHECK(reopened.sceneDoc().data.localStyles.contains("new_style"));
+		CHECK(reopened.sceneDoc().data.localStyles.contains("new_style_3"));
+		CHECK(reopened.stylesDoc().data.contains("new_style_2"));
+	}
+
+	SECTION("Renaming a local style moves the scene's emitters along") {
+		using Scope = AppController::StyleScope;
+		TempData data;
+		AppController controller(data.paths);
+		const std::string name = controller.addStyle(Scope::Scene);
+		SceneModule::SceneDescription scene = controller.sceneDoc().data;
+		scene.localStyles.at(name).width = 3.f;
+		scene.emitters[0].style = name;
+		controller.editScene(scene);
+
+		CHECK_FALSE(controller.renameStyle(Scope::Scene, name, "glow"));
+		const SceneModule::SceneDescription& renamed = controller.sceneDoc().data;
+		CHECK_FALSE(renamed.localStyles.contains(name));
+		CHECK(renamed.localStyles.at("glow").width == 3.f);
+		CHECK(renamed.emitters[0].style == "glow");
+		CHECK(controller.simulation().styleOf(renamed.emitters[0].id).width == 3.f);
+
+		CHECK_FALSE(controller.renameStyle(Scope::Scene, "glow", "glow")); // nothing to do
+		controller.addStyle(Scope::Scene);
+		CHECK(controller.renameStyle(Scope::Scene, "glow", "new_style")); // taken
+		CHECK(controller.renameStyle(Scope::Scene, "glow", " "));
+		CHECK(controller.renameStyle(Scope::Scene, "missing", "x"));
+		CHECK(controller.sceneDoc().data.localStyles.contains("glow"));
+	}
+
+	SECTION("Renaming a shared style leaves scenario references alone") {
+		using Scope = AppController::StyleScope;
+		TempData data;
+		AppController controller(data.paths);
+		const std::string name = controller.addStyle(Scope::Shared);
+		SceneModule::SceneDescription scene = controller.sceneDoc().data;
+		scene.emitters[0].style = name;
+		controller.editScene(scene);
+		const SceneModule::SceneDescription before = controller.sceneDoc().data;
+
+		CHECK_FALSE(controller.renameStyle(Scope::Shared, name, "glow"));
+		CHECK(controller.stylesDoc().data.contains("glow"));
+		CHECK_FALSE(controller.stylesDoc().data.contains(name));
+		CHECK(controller.sceneDoc().data == before);
+		// The local scope may reuse a shared name: that is an override
+		CHECK_FALSE(controller.renameStyle(Scope::Scene, controller.addStyle(Scope::Scene), "glow"));
+	}
+
+	SECTION("An added style resolves an unknown style name once renamed to it") {
+		TempData data;
+		std::string text = TestSupport::kConeScenario;
+		text.replace(text.find("\"default\""), 9, "\"glow\"");
+		writeFile(data.paths.scenario("a"), text);
+		AppController controller(data.paths);
+		const auto mentionsGlow = [&] {
+			return std::ranges::any_of(controller.warnings(), [](const std::string& w) {
+				return w.find("glow") != std::string::npos;
+			});
+		};
+		REQUIRE(mentionsGlow());
+		const std::string name = controller.addStyle(AppController::StyleScope::Scene);
+		CHECK(mentionsGlow());
+		CHECK_FALSE(controller.renameStyle(AppController::StyleScope::Scene, name, "glow"));
+		CHECK_FALSE(mentionsGlow());
+	}
+
+	SECTION("Copying a style between the scene and the shared styles") {
+		using Scope = AppController::StyleScope;
+		TempData data;
+		AppController controller(data.paths);
+		SceneModule::SceneDescription scene = controller.sceneDoc().data;
+		SceneModule::Style glow;
+		glow.width = 4.f;
+		scene.localStyles["glow"] = glow;
+		controller.editScene(scene);
+		const SceneModule::SceneDescription withLocal = controller.sceneDoc().data;
+
+		CHECK_FALSE(controller.copyStyle(Scope::Scene, "glow"));
+		CHECK(controller.stylesDoc().data.at("glow") == glow);
+		CHECK(controller.stylesDoc().dirty());
+		CHECK(controller.sceneDoc().data == withLocal);
+
+		CHECK(controller.copyStyle(Scope::Scene, "glow")); // taken in the shared styles now
+		CHECK(controller.copyStyle(Scope::Shared, "glow")); // and in the scene
+		CHECK(controller.copyStyle(Scope::Scene, "missing"));
+
+		// A shared style copied into the scene overrides it there
+		controller.editStyles({{"lime", SceneModule::Style{}}});
+		CHECK_FALSE(controller.copyStyle(Scope::Shared, "lime"));
+		CHECK(controller.sceneDoc().data.localStyles.contains("lime"));
+		CHECK(controller.stylesDoc().data.contains("lime"));
+	}
+
+	SECTION("Moving a style keeps the look of the scene's emitters") {
+		using Scope = AppController::StyleScope;
+		TempData data;
+		AppController controller(data.paths);
+		SceneModule::SceneDescription scene = controller.sceneDoc().data;
+		SceneModule::Style glow;
+		glow.width = 4.f;
+		scene.localStyles["glow"] = glow;
+		scene.emitters[0].style = "glow";
+		controller.editScene(scene);
+		const int id = scene.emitters[0].id;
+
+		CHECK_FALSE(controller.moveStyle(Scope::Scene, "glow"));
+		CHECK_FALSE(controller.sceneDoc().data.localStyles.contains("glow"));
+		CHECK(controller.stylesDoc().data.at("glow") == glow);
+		CHECK(controller.sceneDoc().data.emitters[0].style == "glow");
+		CHECK(controller.simulation().styleOf(id).width == 4.f);
+		CHECK(controller.warnings().empty());
+
+		CHECK_FALSE(controller.moveStyle(Scope::Shared, "glow"));
+		CHECK(controller.sceneDoc().data.localStyles.at("glow") == glow);
+		CHECK_FALSE(controller.stylesDoc().data.contains("glow"));
+		CHECK(controller.simulation().styleOf(id).width == 4.f);
+
+		// The name is taken on the other side: nothing moves
+		controller.editStyles({{"glow", SceneModule::Style{}}});
+		CHECK(controller.moveStyle(Scope::Scene, "glow"));
+		CHECK(controller.sceneDoc().data.localStyles.at("glow") == glow);
+		CHECK(controller.stylesDoc().data.at("glow") == SceneModule::Style{});
+	}
+
+	SECTION("Removing a style lets references fall back") {
+		using Scope = AppController::StyleScope;
+		TempData data;
+		AppController controller(data.paths);
+		SceneModule::SceneDescription scene = controller.sceneDoc().data;
+		SceneModule::Style glow;
+		glow.width = 4.f;
+		scene.localStyles["glow"] = glow;
+		scene.emitters[0].style = "glow";
+		controller.editScene(scene);
+		SceneModule::Style shared;
+		shared.width = 2.f;
+		controller.editStyles({{"glow", shared}});
+		const int id = scene.emitters[0].id;
+		REQUIRE(controller.simulation().styleOf(id).width == 4.f);
+
+		// Without the local override the shared style of that name takes over
+		CHECK_FALSE(controller.removeStyle(Scope::Scene, "glow"));
+		CHECK_FALSE(controller.sceneDoc().data.localStyles.contains("glow"));
+		CHECK(controller.sceneDoc().data.emitters[0].style == "glow");
+		CHECK(controller.simulation().styleOf(id).width == 2.f);
+		CHECK(controller.warnings().empty());
+
+		// Without any: the default style and a warning
+		CHECK_FALSE(controller.removeStyle(Scope::Shared, "glow"));
+		CHECK(controller.stylesDoc().data.empty());
+		CHECK(controller.simulation().styleOf(id) == SceneModule::Style{});
+		CHECK(std::ranges::any_of(controller.warnings(), [](const std::string& w) {
+			return w.find("glow") != std::string::npos;
+		}));
+
+		CHECK(controller.removeStyle(Scope::Scene, "glow"));
+		CHECK(controller.removeStyle(Scope::Shared, "missing"));
+	}
 }

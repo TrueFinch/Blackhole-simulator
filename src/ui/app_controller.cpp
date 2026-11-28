@@ -162,6 +162,120 @@ void UiModule::AppController::editStyles(SceneModule::StyleMap styles) {
 	updateWarnings();
 }
 
+std::string UiModule::AppController::addStyle(StyleScope scope) {
+	const auto taken = [&](const std::string& name) {
+		return m_scene.data.localStyles.contains(name) || m_styles.data.contains(name);
+	};
+	std::string name = "new_style";
+	for (int n = 2; taken(name); ++n) {
+		name = "new_style_" + std::to_string(n);
+	}
+	if (scope == StyleScope::Scene) {
+		SceneModule::SceneDescription scene = m_scene.data;
+		scene.localStyles.emplace(name, SceneModule::Style{});
+		editScene(std::move(scene));
+	} else {
+		SceneModule::StyleMap styles = m_styles.data;
+		styles.emplace(name, SceneModule::Style{});
+		editStyles(std::move(styles));
+	}
+	return name;
+}
+
+std::optional<std::string>
+UiModule::AppController::renameStyle(StyleScope scope, const std::string& from, const std::string& to) {
+	if (to.find_first_not_of(" \t") == std::string::npos) {
+		return "Пустое имя стиля";
+	}
+	if (from == to) {
+		return std::nullopt;
+	}
+	const auto rename = [&](SceneModule::StyleMap& styles) -> std::optional<std::string> {
+		if (styles.contains(to)) {
+			return "Стиль «" + to + "» уже есть";
+		}
+		auto node = styles.extract(from);
+		if (node.empty()) {
+			return "Нет стиля «" + from + "»";
+		}
+		node.key() = to;
+		styles.insert(std::move(node));
+		return std::nullopt;
+	};
+	if (scope == StyleScope::Scene) {
+		SceneModule::SceneDescription scene = m_scene.data;
+		if (auto error = rename(scene.localStyles)) {
+			return error;
+		}
+		for (SceneModule::EmitterDesc& emitter: scene.emitters) {
+			if (emitter.style == from) {
+				emitter.style = to;
+			}
+		}
+		editScene(std::move(scene));
+	} else {
+		SceneModule::StyleMap styles = m_styles.data;
+		if (auto error = rename(styles)) {
+			return error;
+		}
+		editStyles(std::move(styles));
+	}
+	return std::nullopt;
+}
+
+std::optional<std::string> UiModule::AppController::copyStyle(StyleScope from, const std::string& name) {
+	return transferStyle(from, name, false);
+}
+
+std::optional<std::string> UiModule::AppController::moveStyle(StyleScope from, const std::string& name) {
+	return transferStyle(from, name, true);
+}
+
+std::optional<std::string> UiModule::AppController::removeStyle(StyleScope scope, const std::string& name) {
+	if (scope == StyleScope::Scene) {
+		SceneModule::SceneDescription scene = m_scene.data;
+		if (scene.localStyles.erase(name) == 0) {
+			return "Нет стиля «" + name + "»";
+		}
+		editScene(std::move(scene));
+	} else {
+		SceneModule::StyleMap styles = m_styles.data;
+		if (styles.erase(name) == 0) {
+			return "Нет стиля «" + name + "»";
+		}
+		editStyles(std::move(styles));
+	}
+	return std::nullopt;
+}
+
+std::optional<std::string>
+UiModule::AppController::transferStyle(StyleScope from, const std::string& name, bool removeSource) {
+	SceneModule::SceneDescription scene = m_scene.data;
+	SceneModule::StyleMap shared = m_styles.data;
+	const bool fromScene = from == StyleScope::Scene;
+	SceneModule::StyleMap& source = fromScene ? scene.localStyles : shared;
+	SceneModule::StyleMap& target = fromScene ? shared : scene.localStyles;
+	const auto it = source.find(name);
+	if (it == source.end()) {
+		return "Нет стиля «" + name + "»";
+	}
+	if (target.contains(name)) {
+		return "Стиль «" + name + (fromScene ? "» уже есть среди общих" : "» уже есть в сценарии");
+	}
+	target.emplace(name, it->second);
+	if (removeSource) {
+		source.erase(it);
+	}
+	// Shared styles first: a style moved out of the scene must already be shared when the scene loses it
+	if (shared != m_styles.data) {
+		editStyles(std::move(shared));
+	}
+	if (scene != m_scene.data) {
+		editScene(std::move(scene));
+	}
+	return std::nullopt;
+}
+
 void UiModule::AppController::editSettings(SceneModule::Settings settings) {
 	m_settings.data = std::move(settings);
 	m_simulation.setSettings(m_settings.data);
