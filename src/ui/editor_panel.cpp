@@ -37,7 +37,7 @@ namespace {
 	constexpr float kDragSpeed = 0.05f;
 	constexpr float kAngleSpeed = 0.01f;
 	constexpr ImGuiSliderFlags kClamp = ImGuiSliderFlags_AlwaysClamp;
-	constexpr const char* kAngleFormat = "%.3f рад";
+	constexpr const char* kAngleFormat = "%.3f rad";
 	constexpr ImVec4 kErrorColor{1.f, 0.35f, 0.35f, 1.f};
 
 	enum class ItemAction { None, Duplicate, Remove };
@@ -46,7 +46,7 @@ namespace {
 	void drawSaveError(const std::optional<std::string>& error) {
 		if (error) {
 			ImGui::PushStyleColor(ImGuiCol_Text, kErrorColor);
-			ImGui::TextWrapped("Не сохранено: %s", error->c_str());
+			ImGui::TextWrapped("Not saved: %s", error->c_str());
 			ImGui::PopStyleColor();
 		}
 	}
@@ -117,7 +117,7 @@ namespace {
 
 	bool styleCombo(std::string& current, const std::vector<std::string>& names) {
 		bool changed = false;
-		if (ImGui::BeginCombo("Стиль", current.c_str())) {
+		if (ImGui::BeginCombo("Style", current.c_str())) {
 			for (const std::string& name: names) {
 				if (ImGui::Selectable(name.c_str(), name == current) && name != current) {
 					current = name;
@@ -130,7 +130,7 @@ namespace {
 	}
 
 	const char* shapeName(const EmitterShape& shape) {
-		return std::holds_alternative<ConeShape>(shape) ? "конус" : "линия";
+		return std::holds_alternative<ConeShape>(shape) ? "cone" : "line";
 	}
 
 	// Switching the shape keeps the start point and the direction
@@ -145,12 +145,12 @@ namespace {
 	bool shapeCombo(EmitterShape& shape) {
 		const bool isCone = std::holds_alternative<ConeShape>(shape);
 		bool changed = false;
-		if (ImGui::BeginCombo("Тип", isCone ? "Конус" : "Линия")) {
-			if (ImGui::Selectable("Конус", isCone) && !isCone) {
+		if (ImGui::BeginCombo("Type", isCone ? "Cone" : "Line")) {
+			if (ImGui::Selectable("Cone", isCone) && !isCone) {
 				shape = convertShape(shape);
 				changed = true;
 			}
-			if (ImGui::Selectable("Линия", !isCone) && isCone) {
+			if (ImGui::Selectable("Line", !isCone) && isCone) {
 				shape = convertShape(shape);
 				changed = true;
 			}
@@ -160,25 +160,25 @@ namespace {
 	}
 
 	bool drawShapeFields(ConeShape& cone) {
-		bool changed = dragVec2("Позиция", cone.pos);
+		bool changed = dragVec2("Position", cone.pos);
 		bool useAim = cone.aim.has_value();
-		if (ImGui::Checkbox("Прицел на точку", &useAim)) {
+		if (ImGui::Checkbox("Aim at a point", &useAim)) {
 			cone.aim = useAim ? std::optional<glm::vec2>(glm::vec2{0.f}) : std::nullopt;
 			changed = true;
 		}
 		if (cone.aim) {
-			changed |= dragVec2("Точка прицела", *cone.aim);
+			changed |= dragVec2("Aim point", *cone.aim);
 		} else {
-			changed |= angleDrag("Угол", cone.angle);
+			changed |= angleDrag("Angle", cone.angle);
 		}
-		changed |= dragFloatMin("Разброс", &cone.spread, kAngleSpeed, 0.f, kAngleFormat);
+		changed |= dragFloatMin("Spread", &cone.spread, kAngleSpeed, 0.f, kAngleFormat);
 		return changed;
 	}
 
 	bool drawShapeFields(LineShape& line) {
-		bool changed = dragVec2("Начало", line.from);
-		changed |= dragVec2("Конец", line.to);
-		changed |= angleDrag("Направление", line.angle);
+		bool changed = dragVec2("From", line.from);
+		changed |= dragVec2("To", line.to);
+		changed |= angleDrag("Direction", line.angle);
 		return changed;
 	}
 
@@ -186,15 +186,15 @@ namespace {
 	bool markerFields(EmitterDesc& e) {
 		bool changed = false;
 		bool explicitMarker = e.marker.has_value();
-		if (ImGui::Checkbox("Свой маркер", &explicitMarker)) {
+		if (ImGui::Checkbox("Own marker", &explicitMarker)) {
 			e.marker = explicitMarker ? std::optional(SceneModule::showsMarker(e)) : std::nullopt;
 			changed = true;
 		}
 		ImGui::SameLine();
 		if (e.marker) {
-			changed |= ImGui::Checkbox("Показывать", &*e.marker);
+			changed |= ImGui::Checkbox("Show", &*e.marker);
 		} else {
-			ImGui::TextDisabled(SceneModule::showsMarker(e) ? "(по умолчанию: виден)" : "(по умолчанию: скрыт)");
+			ImGui::TextDisabled(SceneModule::showsMarker(e) ? "(default: shown)" : "(default: hidden)");
 		}
 		return changed;
 	}
@@ -203,11 +203,11 @@ namespace {
 	bool drawEmitterFields(EmitterDesc& e, const std::vector<std::string>& styles) {
 		bool changed = shapeCombo(e.shape);
 		changed |= std::visit([](auto& shape) { return drawShapeFields(shape); }, e.shape);
-		changed |= ImGui::DragInt("Лучей", &e.rays, 0.2f, 1, INT_MAX, "%d", kClamp);
-		changed |= dragSeconds("Старт, с", e.start, 0.f);
-		changed |= optionalSeconds("Повтор", "Период, с", e.cooldown, kDefaultCooldown);
+		changed |= ImGui::DragInt("Rays", &e.rays, 0.2f, 1, INT_MAX, "%d", kClamp);
+		changed |= dragSeconds("Start, s", e.start, 0.f);
+		changed |= optionalSeconds("Repeat", "Period, s", e.cooldown, kDefaultCooldown);
 		if (!e.cooldown) {
-			ImGui::TextDisabled("Изменения применятся после R");
+			ImGui::TextDisabled("Changes apply after R");
 		}
 		changed |= styleCombo(e.style, styles);
 		changed |= markerFields(e);
@@ -218,12 +218,12 @@ namespace {
 		ItemAction action = ItemAction::None;
 		const float width = canDuplicate ? halfWidth() : -1.f;
 		if (canDuplicate) {
-			if (ImGui::Button("Дублировать", {width, 0.f})) {
+			if (ImGui::Button("Duplicate", {width, 0.f})) {
 				action = ItemAction::Duplicate;
 			}
 			ImGui::SameLine();
 		}
-		if (ImGui::Button("Удалить", {width, 0.f})) {
+		if (ImGui::Button("Remove", {width, 0.f})) {
 			action = ItemAction::Remove;
 		}
 		return action;
@@ -239,7 +239,7 @@ namespace {
 			EmitterDesc& e = scene.emitters[i];
 			ImGui::PushID(e.id);
 			const std::string header =
-					"Источник #" + std::to_string(e.id) + " (" + shapeName(e.shape) + ")###emitter";
+					"Emitter #" + std::to_string(e.id) + " (" + shapeName(e.shape) + ")###emitter";
 			if (ImGui::CollapsingHeader(header.c_str())) {
 				changed |= drawEmitterFields(e, styles);
 				const ItemAction itemAction = drawItemButtons(true);
@@ -259,7 +259,7 @@ namespace {
 			scene.emitters.erase(scene.emitters.begin() + static_cast<std::ptrdiff_t>(actionIndex));
 			changed = true;
 		}
-		if (ImGui::Button("Добавить источник", {-1.f, 0.f})) {
+		if (ImGui::Button("Add emitter", {-1.f, 0.f})) {
 			EmitterDesc added;
 			added.id = scene.nextEmitterId();
 			added.shape = ConeShape{.pos = {-7.f, 0.f}};
@@ -280,11 +280,11 @@ namespace {
 		for (std::size_t i = 0; i < scene.labels.size(); ++i) {
 			LabelDesc& label = scene.labels[i];
 			ImGui::PushID(static_cast<int>(i));
-			const std::string header = "Метка " + std::to_string(i + 1) + "###label";
+			const std::string header = "Label " + std::to_string(i + 1) + "###label";
 			if (ImGui::CollapsingHeader(header.c_str())) {
-				changed |= textInput("Текст", label.text);
-				changed |= dragVec2("Позиция", label.pos);
-				changed |= ImGui::ColorEdit3("Цвет", &label.color.x);
+				changed |= textInput("Text", label.text);
+				changed |= dragVec2("Position", label.pos);
+				changed |= ImGui::ColorEdit3("Color", &label.color.x);
 				if (drawItemButtons(false) == ItemAction::Remove) {
 					removeIndex = static_cast<int>(i);
 				}
@@ -295,9 +295,9 @@ namespace {
 			scene.labels.erase(scene.labels.begin() + removeIndex);
 			changed = true;
 		}
-		if (ImGui::Button("Добавить метку", {-1.f, 0.f})) {
+		if (ImGui::Button("Add label", {-1.f, 0.f})) {
 			LabelDesc added;
-			added.text = "Метка";
+			added.text = "Label";
 			scene.labels.push_back(added);
 			changed = true;
 		}
@@ -308,18 +308,18 @@ namespace {
 
 	void drawSceneTab(UiModule::AppController& controller) {
 		drawSaveError(controller.sceneDoc().saveError);
-		ImGui::SeparatorText("Источники");
+		ImGui::SeparatorText("Emitters");
 		drawEmitters(controller);
-		ImGui::SeparatorText("Метки");
+		ImGui::SeparatorText("Labels");
 		drawLabels(controller);
 	}
 
 	bool drawStyleFields(Style& style) {
-		bool changed = ImGui::ColorEdit3("Цвет следа (начало)", &style.trailFrom.x);
-		changed |= ImGui::ColorEdit3("Цвет следа (конец)", &style.trailTo.x);
-		changed |= ImGui::ColorEdit3("Цвет головы", &style.head.x);
-		changed |= dragFloatMin("Ширина", &style.width, kDragSpeed, 0.1f);
-		changed |= optionalSeconds("Затухание", "Затухание, с", style.fade, kDefaultFade);
+		bool changed = ImGui::ColorEdit3("Trail color (from)", &style.trailFrom.x);
+		changed |= ImGui::ColorEdit3("Trail color (to)", &style.trailTo.x);
+		changed |= ImGui::ColorEdit3("Head color", &style.head.x);
+		changed |= dragFloatMin("Width", &style.width, kDragSpeed, 0.1f);
+		changed |= optionalSeconds("Fade", "Fade, s", style.fade, kDefaultFade);
 		return changed;
 	}
 
@@ -378,13 +378,13 @@ namespace {
 	) {
 		using Kind = StyleAction::Kind;
 		const bool toShared = scope == StyleScope::Scene;
-		const char* taken = toShared ? "Среди общих уже есть стиль с этим именем" : "В сценарии уже есть стиль с этим именем";
+		const char* taken = toShared ? "A shared style with this name already exists" : "The scenario already has a style with this name";
 		const float half = asMenu ? 0.f : halfWidth();
 		if (styleActionItem(
-			asMenu, toShared ? "Скопировать в общие" : "Скопировать в сценарий", !nameTaken,
+			asMenu, toShared ? "Copy to shared" : "Copy to scenario", !nameTaken,
 			nameTaken ? taken : toShared
-									? "Стиль станет доступен всем сценариям, этот останется в сценарии"
-									: "Копия в сценарии перекроет общий стиль только здесь",
+									? "The style becomes available to all scenarios; this one stays in the scenario"
+									: "The copy in the scenario overrides the shared style only here",
 			half
 		)) {
 			action = StyleAction{Kind::Copy, scope, name, {}};
@@ -393,10 +393,10 @@ namespace {
 			ImGui::SameLine();
 		}
 		if (styleActionItem(
-			asMenu, toShared ? "Перенести в общие" : "Перенести в сценарий", !nameTaken,
+			asMenu, toShared ? "Move to shared" : "Move to scenario", !nameTaken,
 			nameTaken ? taken : toShared
-									? "Источники сценария продолжат ссылаться на него по имени"
-									: "Другие сценарии с этим стилем потеряют его",
+									? "The scenario's emitters keep referring to it by name"
+									: "Other scenarios using this style will lose it",
 			half
 		)) {
 			action = StyleAction{Kind::Move, scope, name, {}};
@@ -405,10 +405,10 @@ namespace {
 			ImGui::Separator();
 		}
 		if (styleActionItem(
-			asMenu, "Удалить", true,
+			asMenu, "Remove", true,
 			toShared
-				? "Источники с этим стилем получат общий стиль с тем же именем или стиль по умолчанию"
-				: "Сценарии с этим стилем получат стиль по умолчанию",
+				? "Emitters using it get the shared style of the same name or the default style"
+				: "Scenarios using it get the default style",
 			-1.f
 		)) {
 			action = StyleAction{Kind::Remove, scope, name, {}};
@@ -433,7 +433,7 @@ namespace {
 			ImGui::SetKeyboardFocusHere();
 			ui.focusId.clear();
 		}
-		textInput("Имя", text);
+		textInput("Name", text);
 		std::optional<std::string> result;
 		if (ImGui::IsItemActive()) {
 			if (ui.renameId != id && ui.errorId == id) {
@@ -469,7 +469,7 @@ namespace {
 			ImGui::SetScrollHereY();
 			ui.openId.clear();
 		}
-		const char* where = scope == StyleScope::Scene ? " (сценарий)" : " (общий)";
+		const char* where = scope == StyleScope::Scene ? " (scenario)" : " (shared)";
 		bool changed = false;
 		const bool open = ImGui::CollapsingHeader((name + where + "###style").c_str());
 		styleContextMenu(scope, name, nameTaken, action);
@@ -525,15 +525,15 @@ namespace {
 	// Row of buttons above the scrolling list of styles
 	void drawStylesToolbar(UiModule::AppController& controller) {
 		const float half = halfWidth();
-		if (ImGui::Button("+ Стиль сценария", {half, 0.f})) {
+		if (ImGui::Button("+ Scenario style", {half, 0.f})) {
 			addStyle(controller, StyleScope::Scene);
 		}
-		ImGui::SetItemTooltip("Сохраняется со сценарием, перекрывает общий стиль с тем же именем");
+		ImGui::SetItemTooltip("Saved with the scenario, overrides a shared style of the same name");
 		ImGui::SameLine();
-		if (ImGui::Button("+ Общий стиль", {half, 0.f})) {
+		if (ImGui::Button("+ Shared style", {half, 0.f})) {
 			addStyle(controller, StyleScope::Shared);
 		}
-		ImGui::SetItemTooltip("Сохраняется в config/styles.toml, доступен всем сценариям");
+		ImGui::SetItemTooltip("Saved to config/styles.toml, available to all scenarios");
 		ImGui::Separator();
 	}
 
@@ -551,7 +551,7 @@ namespace {
 			sharedChanged |= drawStyleEntry(StyleScope::Shared, name, style, scene.localStyles.contains(name), action);
 		}
 		if (scene.localStyles.empty() && shared.empty()) {
-			ImGui::TextDisabled("Стилей нет.");
+			ImGui::TextDisabled("No styles.");
 		}
 		if (sceneChanged) {
 			controller.editScene(std::move(scene));
@@ -563,8 +563,8 @@ namespace {
 			applyStyleAction(controller, *action);
 		}
 		ImGui::Separator();
-		ImGui::TextDisabled("Стили сценария сохраняются вместе со сценарием.");
-		if (ImGui::Button("Сохранить стили", {-1.f, 0.f})) {
+		ImGui::TextDisabled("Scenario styles are saved with the scenario.");
+		if (ImGui::Button("Save styles", {-1.f, 0.f})) {
 			controller.saveStyles();
 		}
 	}
@@ -573,22 +573,22 @@ namespace {
 		drawSaveError(controller.settingsDoc().saveError);
 		Settings settings = controller.settingsDoc().data;
 		bool changed = false;
-		ImGui::SeparatorText("Мир");
-		changed |= dragFloatMin("Полуширина", &settings.world.halfWidth, kDragSpeed, 0.1f);
-		changed |= dragFloatMin("Полувысота", &settings.world.halfHeight, kDragSpeed, 0.1f);
-		changed |= dragFloatMin("Макс. расстояние", &settings.world.maxDistance, kDragSpeed, 0.1f);
-		ImGui::SeparatorText("Симуляция");
+		ImGui::SeparatorText("World");
+		changed |= dragFloatMin("Half width", &settings.world.halfWidth, kDragSpeed, 0.1f);
+		changed |= dragFloatMin("Half height", &settings.world.halfHeight, kDragSpeed, 0.1f);
+		changed |= dragFloatMin("Max distance", &settings.world.maxDistance, kDragSpeed, 0.1f);
+		ImGui::SeparatorText("Simulation");
 		changed |= dragFloatMin("dlambda", &settings.simulation.dlambda, 0.001f, 0.001f, "%.4f");
-		changed |= ImGui::DragInt("Шагов в секунду", &settings.simulation.stepsPerSecond, 1.f, 1, INT_MAX, "%d", kClamp);
-		changed |= ImGui::DragInt("Макс. лучей", &settings.simulation.maxRays, 10.f, 1, INT_MAX, "%d", kClamp);
-		ImGui::SeparatorText("Вид");
-		changed |= ImGui::DragInt("Звёзд", &settings.view.stars, 1.f, 0, INT_MAX, "%d", kClamp);
-		changed |= textInput("Сценарий по умолчанию", settings.view.defaultScenario);
+		changed |= ImGui::DragInt("Steps per second", &settings.simulation.stepsPerSecond, 1.f, 1, INT_MAX, "%d", kClamp);
+		changed |= ImGui::DragInt("Max rays", &settings.simulation.maxRays, 10.f, 1, INT_MAX, "%d", kClamp);
+		ImGui::SeparatorText("View");
+		changed |= ImGui::DragInt("Stars", &settings.view.stars, 1.f, 0, INT_MAX, "%d", kClamp);
+		changed |= textInput("Default scenario", settings.view.defaultScenario);
 		if (changed) {
 			controller.editSettings(std::move(settings));
 		}
 		ImGui::Separator();
-		if (ImGui::Button("Сохранить настройки", {-1.f, 0.f})) {
+		if (ImGui::Button("Save settings", {-1.f, 0.f})) {
 			controller.saveSettings();
 		}
 	}
@@ -616,18 +616,18 @@ void UiModule::drawEditorPanel(AppController& controller) {
 		ImGuiCond_FirstUseEver
 	);
 	ImGui::SetNextWindowSize(kEditorSize, ImGuiCond_FirstUseEver);
-	if (ImGui::Begin("Редактор", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+	if (ImGui::Begin("Editor", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
 		if (ImGui::BeginTabBar("##editorTabs")) {
-			if (ImGui::BeginTabItem(tabLabel("Сцена", controller.sceneDoc().dirty(), "scene").c_str())) {
+			if (ImGui::BeginTabItem(tabLabel("Scene", controller.sceneDoc().dirty(), "scene").c_str())) {
 				scrollingContent([&] { drawSceneTab(controller); });
 				ImGui::EndTabItem();
 			}
-			if (ImGui::BeginTabItem(tabLabel("Стили", controller.stylesDoc().dirty(), "styles").c_str())) {
+			if (ImGui::BeginTabItem(tabLabel("Styles", controller.stylesDoc().dirty(), "styles").c_str())) {
 				drawStylesToolbar(controller);
 				scrollingContent([&] { drawStylesTab(controller); });
 				ImGui::EndTabItem();
 			}
-			if (ImGui::BeginTabItem(tabLabel("Настройки", controller.settingsDoc().dirty(), "settings").c_str())) {
+			if (ImGui::BeginTabItem(tabLabel("Settings", controller.settingsDoc().dirty(), "settings").c_str())) {
 				scrollingContent([&] { drawSettingsTab(controller); });
 				ImGui::EndTabItem();
 			}

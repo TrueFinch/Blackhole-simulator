@@ -8,6 +8,6 @@
 #include "ui/app_controller.h"
 
 namespace UiModule {
-	// "Редактор" window: tabs for the scene (emitters, labels), styles and settings
+	// "Editor" window: tabs for the scene (emitters, labels), styles and settings
 	void drawEditorPanel(AppController& controller);
 } // namespace UiModule

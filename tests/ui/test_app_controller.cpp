@@ -68,7 +68,7 @@ TEST_CASE("App Controller") {
 		REQUIRE(controller.currentScenario().empty());
 		CHECK_FALSE(controller.reloadFromDisk());
 		REQUIRE(controller.lastError());
-		CHECK(*controller.lastError() == "Нет загруженного сценария");
+		CHECK(*controller.lastError() == "No scenario loaded");
 	}
 
 	SECTION("Broken settings and styles fall back to defaults and stay reported") {

@@ -9,7 +9,7 @@
 #include "ui/ui_state.h"
 
 namespace UiModule {
-	// "Управление" window: scenario choice, restart/clear/pause, stepping, seek, saving the scenario,
+	// "Controls" window: scenario choice, restart/clear/pause, stepping, seek, saving the scenario,
 	// error and warning text; the confirmation modals of `state`
 	void drawControlPanel(AppController& controller, UiState& state);
 } // namespace UiModule

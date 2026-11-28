@@ -121,7 +121,7 @@ void UiModule::AppController::restart() {
 
 bool UiModule::AppController::reloadFromDisk() {
 	if (m_currentScenario.empty()) {
-		m_lastError = "Нет загруженного сценария";
+		m_lastError = "No scenario loaded";
 		return false;
 	}
 	return selectScenario(m_currentScenario);
@@ -185,18 +185,18 @@ std::string UiModule::AppController::addStyle(StyleScope scope) {
 std::optional<std::string>
 UiModule::AppController::renameStyle(StyleScope scope, const std::string& from, const std::string& to) {
 	if (to.find_first_not_of(" \t") == std::string::npos) {
-		return "Пустое имя стиля";
+		return "The style name is empty";
 	}
 	if (from == to) {
 		return std::nullopt;
 	}
 	const auto rename = [&](SceneModule::StyleMap& styles) -> std::optional<std::string> {
 		if (styles.contains(to)) {
-			return "Стиль «" + to + "» уже есть";
+			return "Style '" + to + "' already exists";
 		}
 		auto node = styles.extract(from);
 		if (node.empty()) {
-			return "Нет стиля «" + from + "»";
+			return "No style '" + from + "'";
 		}
 		node.key() = to;
 		styles.insert(std::move(node));
@@ -235,13 +235,13 @@ std::optional<std::string> UiModule::AppController::removeStyle(StyleScope scope
 	if (scope == StyleScope::Scene) {
 		SceneModule::SceneDescription scene = m_scene.data;
 		if (scene.localStyles.erase(name) == 0) {
-			return "Нет стиля «" + name + "»";
+			return "No style '" + name + "'";
 		}
 		editScene(std::move(scene));
 	} else {
 		SceneModule::StyleMap styles = m_styles.data;
 		if (styles.erase(name) == 0) {
-			return "Нет стиля «" + name + "»";
+			return "No style '" + name + "'";
 		}
 		editStyles(std::move(styles));
 	}
@@ -257,10 +257,10 @@ UiModule::AppController::transferStyle(StyleScope from, const std::string& name,
 	SceneModule::StyleMap& target = fromScene ? shared : scene.localStyles;
 	const auto it = source.find(name);
 	if (it == source.end()) {
-		return "Нет стиля «" + name + "»";
+		return "No style '" + name + "'";
 	}
 	if (target.contains(name)) {
-		return "Стиль «" + name + (fromScene ? "» уже есть среди общих" : "» уже есть в сценарии");
+		return "Style '" + name + (fromScene ? "' already exists among the shared styles" : "' already exists in the scenario");
 	}
 	target.emplace(name, it->second);
 	if (removeSource) {
@@ -310,7 +310,7 @@ bool UiModule::AppController::finishSave(Document<T>& doc, const Result& saved) 
 
 bool UiModule::AppController::saveScenario() {
 	if (m_scene.path.empty()) {
-		m_scene.saveError = m_lastError = "Нет загруженного сценария";
+		m_scene.saveError = m_lastError = "No scenario loaded";
 		return false;
 	}
 	return finishSave(m_scene, SceneModule::saveScene(m_scene.data, m_scene.path, m_settings.data.world));
@@ -318,7 +318,7 @@ bool UiModule::AppController::saveScenario() {
 
 bool UiModule::AppController::saveScenarioAs(const std::string& name) {
 	if (!validScenarioName(name)) {
-		m_scene.saveError = m_lastError = "Недопустимое имя сценария: " + name;
+		m_scene.saveError = m_lastError = "Invalid scenario name: " + name;
 		return false;
 	}
 	const std::filesystem::path path = m_paths.scenario(name);
