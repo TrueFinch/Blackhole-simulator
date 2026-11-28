@@ -6,7 +6,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <climits>
 #include <cmath>
+#include <limits>
 
 #include "core/emitter.h"
 
@@ -99,6 +101,12 @@ TEST_CASE("Emitter schedule in steps") {
 
 	CHECK(toSteps(Seconds{-2.f}, 60) == 0);
 	CHECK(toSteps(Seconds{0.026f}, 60) == 2); // 1.56 steps rounds to 2
+	// Huge values stay far from overflow when a period is added to the step index
+	CHECK(toSteps(Seconds{1e9f}, 60) == INT_MAX / 4);
+	CHECK(toSteps(Seconds{1e30f}, 60) == INT_MAX / 4);
+	CHECK(toSteps(Seconds{std::numeric_limits<float>::infinity()}, 60) == INT_MAX / 4);
+	CHECK(toSteps(Seconds{std::numeric_limits<float>::quiet_NaN()}, 60) == 0);
+	CHECK(toSteps(Seconds{-std::numeric_limits<float>::infinity()}, 60) == 0);
 }
 
 TEST_CASE("Fade steps of a style") {

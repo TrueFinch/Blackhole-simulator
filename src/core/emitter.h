@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <climits>
 #include <optional>
 #include <vector>
 
@@ -21,7 +22,10 @@ namespace SimulationModule {
 	// Rays of one volley of the emitter.
 	[[nodiscard]] std::vector<RaySpawn> volley(const SceneModule::EmitterDesc& emitter);
 
-	// Simulation time to steps: rounded to the nearest step, never negative.
+	// Upper bound of toSteps: a step index plus a few of these never overflows an int.
+	inline constexpr int kMaxSteps = INT_MAX / 4;
+
+	// Simulation time to steps: rounded to the nearest step, 0..kMaxSteps (NaN gives 0).
 	[[nodiscard]] int toSteps(SceneModule::Seconds time, int stepsPerSecond);
 
 	// Steps until a trail point of this style vanishes; nullopt = never (no fade).

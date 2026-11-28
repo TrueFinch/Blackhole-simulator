@@ -60,7 +60,14 @@ namespace SimulationModule {
 	}
 
 	int toSteps(SceneModule::Seconds time, int stepsPerSecond) {
-		return std::max(0, static_cast<int>(std::lround(time.count() * static_cast<float>(stepsPerSecond))));
+		const double steps = static_cast<double>(time.count()) * static_cast<double>(stepsPerSecond);
+		if (!(steps > 0.0)) {
+			return 0; // also NaN
+		}
+		if (steps >= static_cast<double>(kMaxSteps)) {
+			return kMaxSteps;
+		}
+		return static_cast<int>(std::lround(steps));
 	}
 
 	std::optional<int> fadeSteps(const SceneModule::Style& style, int stepsPerSecond) {

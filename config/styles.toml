@@ -1,7 +1,7 @@
 # Shared ray styles. A scenario refers to them by name (style = "lime"); a [styles.<name>] table
 # inside a scenario file overrides the one with the same name from here.
 #
-# trail_from -> trail_to  the trail colour, from the oldest point to the newest
+# trail_from -> trail_to  the trail colour of each point by how much the ray was bent there: 0 -> pi
 # head                    colour of the ray head
 # width                   line width in pixels
 # fade                    simulation time until a trail point vanishes, "3s" or "500ms"; omit to keep it forever

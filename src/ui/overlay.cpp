@@ -20,13 +20,13 @@ void UiModule::drawOverlay(const FrameStats& stats) {
 	ImGui::SetNextWindowPos({kOverlayMargin, kOverlayMargin});
 	ImGui::SetNextWindowBgAlpha(kOverlayAlpha);
 	if (ImGui::Begin("##overlay", nullptr, flags)) {
-		ImGui::Text("FPS: %.0f", stats.fps);
-		ImGui::Text("Frame: %.2f ms", stats.frameMs);
-		ImGui::Text("Step: %d", stats.step);
-		ImGui::Text("Time: %.2f s", stats.simTime.count());
-		ImGui::Text("Rays: %d", stats.liveRays);
+		ImGui::Text("Кадров в секунду: %.0f", stats.fps);
+		ImGui::Text("Время кадра: %.2f мс", stats.frameMs);
+		ImGui::Text("Шаг: %d", stats.step);
+		ImGui::Text("Время: %.2f с", stats.simTime.count());
+		ImGui::Text("Лучей: %d", stats.liveRays);
 		if (stats.rayLimitHit) {
-			ImGui::TextColored({1.f, 0.25f, 0.25f, 1.f}, "Ray limit reached");
+			ImGui::TextColored({1.f, 0.25f, 0.25f, 1.f}, "Достигнут предел лучей (max_rays)");
 		}
 	}
 	ImGui::End();
