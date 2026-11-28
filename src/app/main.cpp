@@ -4,6 +4,7 @@
 
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <string>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -13,9 +14,11 @@
 #include "render/render.h"
 #include "ui/app_controller.h"
 #include "ui/control_panel.h"
+#include "ui/editor_panel.h"
 #include "ui/hotkeys.h"
 #include "ui/imgui_layer.h"
 #include "ui/overlay.h"
+#include "ui/ui_state.h"
 #include "view/scene_renderer.h"
 #include "view/view_fit.h"
 
@@ -41,7 +44,9 @@ int main(int argc, char** argv) {
 
 		RenderEngine engine(settings.window.width, settings.window.height, "2D Black Hole Simulator");
 		UiModule::ImGuiLayer imgui(engine.nativeWindow(), BLACKHOLE_FONT_PATH);
-		SceneRenderer sceneRenderer(settings.view.stars, settings.world);
+		auto sceneRenderer = std::make_unique<SceneRenderer>(settings.view.stars, settings.world);
+		SceneModule::Settings lastSettings = settings;
+		UiModule::UiState uiState;
 
 		float previousTime = RenderEngine::time();
 		while (!engine.shouldClose()) {
@@ -49,6 +54,11 @@ int main(int argc, char** argv) {
 			const double frameSeconds = now - previousTime;
 			previousTime = now;
 			controller.update(frameSeconds);
+			// Stars and world size are baked into the renderer: rebuild it when the settings editor changes them
+			if (settings.view.stars != lastSettings.view.stars || settings.world != lastSettings.world) {
+				sceneRenderer = std::make_unique<SceneRenderer>(settings.view.stars, settings.world);
+			}
+			lastSettings = settings;
 			const Simulation& simulation = controller.simulation();
 
 			const glm::ivec2 fb = engine.framebufferSize();
@@ -56,7 +66,7 @@ int main(int argc, char** argv) {
 			const glm::vec2 half = fit.halfExtents;
 			imgui.beginFrame();
 			engine.beginFrame(glm::ortho(-half.x, half.x, -half.y, half.y, -1.f, 1.f));
-			sceneRenderer.draw(engine, simulation, now);
+			sceneRenderer->draw(engine, simulation, now);
 
 			const float fps = imgui.framerate();
 			UiModule::drawOverlay({
@@ -64,8 +74,9 @@ int main(int argc, char** argv) {
 				static_cast<int>(simulation.rays().size()), simulation.rayLimitHit()
 			});
 			UiModule::drawLabels(simulation.scene(), fit, fb);
-			UiModule::handleHotkeys(controller, imgui.wantsKeyboard());
-			UiModule::drawControlPanel(controller);
+			UiModule::handleHotkeys(controller, uiState, imgui.wantsKeyboard());
+			UiModule::drawControlPanel(controller, uiState);
+			UiModule::drawEditorPanel(controller);
 			imgui.endFrame(); // before the swap
 			engine.endFrame();
 		}

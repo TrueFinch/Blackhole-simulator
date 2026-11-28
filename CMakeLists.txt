@@ -46,8 +46,8 @@ target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
 #   scene/   reading and writing scenario and style files (scenarios/*.toml, config/styles.toml)
 #   render/  OpenGL primitives
 #   view/    scene drawing: rays, black hole, starfield; its GL-free math (trail colors, view fit)
-#   ui/      application controller (GL-free, blackhole_app); Dear ImGui: context and backends, overlay,
-#            label texts, control panel, hotkeys
+#   ui/      application controller and its documents (GL-free, blackhole_app); Dear ImGui: context and
+#            backends, overlay, label texts, control and editor panels, modal state, hotkeys
 #   app/     entry point
 
 # Pure simulation core: depends only on glm, never on OpenGL/GLFW/GLEW or TOML.
@@ -130,6 +130,10 @@ add_executable(blackhole_simulator
 		src/ui/control_panel.h
 		src/ui/hotkeys.cpp
 		src/ui/hotkeys.h
+		src/ui/editor_panel.cpp
+		src/ui/editor_panel.h
+		src/ui/ui_state.cpp
+		src/ui/ui_state.h
 )
 target_link_libraries(blackhole_simulator PRIVATE blackhole_core blackhole_io blackhole_view blackhole_app imgui ${DEPS})
 # System font from the fonts-dejavu-core package (see prepare.sh), it is not copied into the repository.

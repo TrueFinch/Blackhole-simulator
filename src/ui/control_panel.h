@@ -6,8 +6,10 @@
 #pragma once
 
 #include "ui/app_controller.h"
+#include "ui/ui_state.h"
 
 namespace UiModule {
-	// "Управление" window: scenario choice, restart/clear/pause, stepping, seek, error and warning text
-	void drawControlPanel(AppController& controller);
+	// "Управление" window: scenario choice, restart/clear/pause, stepping, seek, saving the scenario,
+	// error and warning text; the confirmation modals of `state`
+	void drawControlPanel(AppController& controller, UiState& state);
 } // namespace UiModule

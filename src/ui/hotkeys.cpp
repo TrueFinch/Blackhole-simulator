@@ -7,13 +7,14 @@
 
 #include <imgui.h>
 
-void UiModule::handleHotkeys(AppController& controller, bool imguiWantsKeyboard) {
-	if (imguiWantsKeyboard) {
+void UiModule::handleHotkeys(AppController& controller, UiState& state, bool imguiWantsKeyboard) {
+	// A modal or popup owns the keyboard, whatever imgui reports
+	if (imguiWantsKeyboard || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId)) {
 		return;
 	}
 	if (ImGui::IsKeyPressed(ImGuiKey_R, false)) {
 		if (ImGui::GetIO().KeyShift) {
-			controller.reloadFromDisk();
+			requestReload(controller, state);
 		} else {
 			controller.restart();
 		}
