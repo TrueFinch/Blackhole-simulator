@@ -109,6 +109,7 @@ target_link_libraries(blackhole_view PUBLIC blackhole_core)
 add_library(blackhole_app STATIC
 		src/ui/app_controller.cpp
 		src/ui/app_controller.h
+		src/ui/document.h
 )
 target_include_directories(blackhole_app PUBLIC src)
 target_link_libraries(blackhole_app PUBLIC blackhole_core blackhole_io)
@@ -163,6 +164,9 @@ add_executable(tests
 		tests/view/test_trail_color.cpp
 		tests/view/test_view_fit.cpp
 		tests/ui/test_app_controller.cpp
+		tests/ui/test_documents.cpp
 )
+# tests/ holds shared test helpers (temp_data.h).
+target_include_directories(tests PRIVATE tests)
 target_link_libraries(tests PRIVATE blackhole_core blackhole_io blackhole_view blackhole_app Catch2::Catch2WithMain)
 add_test(NAME tests COMMAND tests)

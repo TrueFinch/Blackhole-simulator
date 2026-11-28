@@ -296,7 +296,7 @@ TEST_CASE("Scene IO") {
 		s.localStyles["my_local"] = st;
 
 		auto path = tempPath("scene_roundtrip.toml");
-		REQUIRE(saveScene(s, path).has_value());
+		REQUIRE(saveScene(s, path, kWorld).has_value());
 		auto loaded = loadScene(path, kWorld);
 		REQUIRE(loaded.has_value());
 		CHECK(loaded->scene == s);
@@ -319,7 +319,7 @@ TEST_CASE("Scene IO") {
 		line.shape = LineShape{.from = {0.f, 0.f}, .to = {1.f, 1.f}}; // marker absent: not written
 		s.emitters = {cone, line};
 		auto path = tempPath("scene_fields.toml");
-		REQUIRE(saveScene(s, path).has_value());
+		REQUIRE(saveScene(s, path, kWorld).has_value());
 		const std::string text = readAll(path);
 		CHECK(text.find("aim") == std::string::npos);
 		CHECK(text.find("cooldown") == std::string::npos);
@@ -433,7 +433,7 @@ TEST_CASE("Scene IO") {
 
 		SceneDescription scene;
 		scene.name = "Наблюдатель";
-		REQUIRE(saveScene(scene, path).has_value());
+		REQUIRE(saveScene(scene, path, kWorld).has_value());
 		auto loaded = loadScene(path, kWorld);
 		REQUIRE(loaded.has_value());
 		CHECK(loaded->scene.name == "Наблюдатель");

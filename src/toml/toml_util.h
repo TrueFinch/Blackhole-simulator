@@ -24,8 +24,13 @@ namespace SceneModule {
 	// Parses TOML `text`; `file` is used in error messages. A syntax error carries its line.
 	[[nodiscard]] std::expected<toml::table, IoError> parseToml(const std::string& text, const std::string& file);
 
-	// readTextFile + parseToml.
-	[[nodiscard]] std::expected<toml::table, IoError> parseTomlFile(const std::filesystem::path& path);
+	// True if the text has a '#' outside of string literals, i.e. a TOML comment.
+	[[nodiscard]] bool containsComment(std::string_view text);
+
+	// readTextFile + parseToml. If `hadComments` is given, it tells whether the file has comments
+	// (which writing the parsed data back would drop).
+	[[nodiscard]] std::expected<toml::table, IoError>
+	parseTomlFile(const std::filesystem::path& path, bool* hadComments = nullptr);
 
 	// Creates parent directories and writes `root` to `path`.
 	[[nodiscard]] std::expected<void, IoError>

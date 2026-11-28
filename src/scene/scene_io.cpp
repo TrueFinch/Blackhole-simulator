@@ -185,8 +185,18 @@ namespace SceneModule {
 		return schema;
 	}
 
+	static toml::table sceneTable(const SceneDescription& scene) {
+		toml::table root;
+		writeFields(scene, sceneSchema(WorldSettings{}), root);
+		if (scene.description.empty()) {
+			root.erase("description");
+		}
+		return root;
+	}
+
 	std::expected<LoadedScene, IoError> loadScene(const std::filesystem::path& path, const WorldSettings& world) {
-		auto root = parseTomlFile(path);
+		LoadedScene loaded;
+		auto root = parseTomlFile(path, &loaded.hadComments);
 		if (!root) {
 			return std::unexpected(root.error());
 		}
@@ -196,24 +206,25 @@ namespace SceneModule {
 		if (!scene) {
 			return std::unexpected(scene.error());
 		}
-		return LoadedScene{
-			.scene = std::move(*scene),
-			.warnings = std::move(state.warnings),
-		};
+		loaded.scene = std::move(*scene);
+		loaded.warnings = std::move(state.warnings);
+		return loaded;
 	}
 
-	std::expected<void, IoError> saveScene(const SceneDescription& scene, const std::filesystem::path& path) {
-		toml::table root;
-		writeFields(scene, sceneSchema(WorldSettings{}), root);
-		if (scene.description.empty()) {
-			root.erase("description");
+	std::expected<void, IoError>
+	saveScene(const SceneDescription& scene, const std::filesystem::path& path, const WorldSettings& world) {
+		const toml::table root = sceneTable(scene);
+		// Read back as loadScene would: the same schema checks, so a refused file is never written.
+		ReadState state{.file = pathToUtf8(path)};
+		if (auto check = readTable(root, sceneSchema(world), state); !check) {
+			return std::unexpected(check.error());
 		}
 		return writeTomlFile(root, path);
 	}
 
 	std::expected<StyleMap, IoError>
-	loadStyles(const std::filesystem::path& path, std::vector<std::string>* warnings) {
-		auto root = parseTomlFile(path);
+	loadStyles(const std::filesystem::path& path, std::vector<std::string>* warnings, bool* hadComments) {
+		auto root = parseTomlFile(path, hadComments);
 		if (!root) {
 			return std::unexpected(root.error());
 		}
@@ -231,6 +242,10 @@ namespace SceneModule {
 	std::expected<void, IoError> saveStyles(const StyleMap& styles, const std::filesystem::path& path) {
 		toml::table root;
 		writeFields(StylesFile{styles}, stylesFileSchema(), root);
+		ReadState state{.file = pathToUtf8(path)};
+		if (auto check = readTable(root, stylesFileSchema(), state); !check) {
+			return std::unexpected(check.error());
+		}
 		return writeTomlFile(root, path);
 	}
 }

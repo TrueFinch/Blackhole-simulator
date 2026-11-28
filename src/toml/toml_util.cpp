@@ -36,10 +36,68 @@ namespace SceneModule {
 		}
 	}
 
-	std::expected<toml::table, IoError> parseTomlFile(const std::filesystem::path& path) {
+	bool containsComment(std::string_view text) {
+		enum class State { Normal, Basic, Literal, MultiBasic, MultiLiteral };
+		constexpr std::string_view multiBasic = R"(""")";
+		constexpr std::string_view multiLiteral = "\'\'\'";
+		State state = State::Normal;
+		for (size_t i = 0; i < text.size(); ++i) {
+			const char c = text[i];
+			switch (state) {
+				case State::Normal:
+					if (c == '#') {
+						return true;
+					}
+					if (text.substr(i, 3) == multiBasic) {
+						state = State::MultiBasic;
+						i += 2;
+					} else if (text.substr(i, 3) == multiLiteral) {
+						state = State::MultiLiteral;
+						i += 2;
+					} else if (c == '"') {
+						state = State::Basic;
+					} else if (c == '\'') {
+						state = State::Literal;
+					}
+					break;
+				case State::Basic:
+					if (c == '\\') {
+						++i; // an escaped character, e.g. \"
+					} else if (c == '"' || c == '\n') {
+						state = State::Normal;
+					}
+					break;
+				case State::Literal:
+					if (c == '\'' || c == '\n') {
+						state = State::Normal;
+					}
+					break;
+				case State::MultiBasic:
+					if (c == '\\') {
+						++i;
+					} else if (text.substr(i, 3) == multiBasic) {
+						state = State::Normal;
+						i += 2;
+					}
+					break;
+				case State::MultiLiteral:
+					if (text.substr(i, 3) == multiLiteral) {
+						state = State::Normal;
+						i += 2;
+					}
+					break;
+			}
+		}
+		return false;
+	}
+
+	std::expected<toml::table, IoError> parseTomlFile(const std::filesystem::path& path, bool* hadComments) {
 		auto text = readTextFile(path);
 		if (!text) {
 			return std::unexpected(text.error());
+		}
+		if (hadComments) {
+			*hadComments = containsComment(*text);
 		}
 		return parseToml(*text, pathToUtf8(path));
 	}

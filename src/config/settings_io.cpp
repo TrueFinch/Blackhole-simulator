@@ -58,24 +58,17 @@ namespace SceneModule {
 }
 
 namespace SceneModule {
-	std::expected<Settings, IoError>
-	loadSettings(const std::filesystem::path& path, std::vector<std::string>* warnings) {
-		auto root = parseTomlFile(path);
-		if (!root) {
-			return std::unexpected(root.error());
-		}
-
-		ReadState state{.file = pathToUtf8(path)};
-		auto read = readTable(*root, settingsSchema(), state);
+	// The schema plus the cross-field checks: what loading accepts, also checked before saving.
+	static std::expected<Settings, IoError> readSettings(const toml::table& root, ReadState& state) {
+		auto read = readTable(root, settingsSchema(), state);
 		if (!read) {
 			return std::unexpected(read.error());
 		}
 		const Settings& s = *read;
 
-		// Cross-field checks.
 		const float corner = std::hypot(s.world.halfWidth, s.world.halfHeight);
 		if (s.world.maxDistance <= corner) {
-			const toml::table* world = root->get_as<toml::table>("world");
+			const toml::table* world = root.get_as<toml::table>("world");
 			return std::unexpected(IoError{
 				state.file,
 				world ? lineOf(*world, "max_distance") : 0,
@@ -83,17 +76,35 @@ namespace SceneModule {
 				"must exceed the distance to the world corner (" + std::to_string(corner) + ")"
 			});
 		}
+		return read;
+	}
 
+	std::expected<Settings, IoError>
+	loadSettings(const std::filesystem::path& path, std::vector<std::string>* warnings, bool* hadComments) {
+		auto root = parseTomlFile(path, hadComments);
+		if (!root) {
+			return std::unexpected(root.error());
+		}
+
+		ReadState state{.file = pathToUtf8(path)};
+		auto read = readSettings(*root, state);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
 		if (warnings) {
 			warnings->insert(warnings->end(), state.warnings.begin(), state.warnings.end());
 		}
-		return s;
+		return read;
 	}
 
 	std::expected<void, IoError>
 	saveSettings(const Settings& settings, const std::filesystem::path& path) {
 		toml::table root;
 		writeFields(settings, settingsSchema(), root);
+		ReadState state{.file = pathToUtf8(path)};
+		if (auto check = readSettings(root, state); !check) {
+			return std::unexpected(check.error());
+		}
 		return writeTomlFile(root, path);
 	}
 }

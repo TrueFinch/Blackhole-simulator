@@ -5,65 +5,30 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <atomic>
+#include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <vector>
 
 #include "config/data_paths.h"
+#include "temp_data.h"
 #include "ui/app_controller.h"
 
 using SceneModule::DataPaths;
 using UiModule::AppController;
 
 namespace {
-	namespace fs = std::filesystem;
+	using TestSupport::TempData;
 
-	void write(const fs::path& path, const std::string& text) {
-		fs::create_directories(path.parent_path());
-		std::ofstream(path) << text;
+	void write(const std::filesystem::path& path, const std::string& text) {
+		TestSupport::writeFile(path, text);
 	}
 
-	// One ray at step 0, aimed at the black hole
-	const char* kCone = R"(name = "x"
-[[emitter]]
-type = "cone"
-pos = [-7, 1]
-angle = 0
-spread = 0
-rays = 1
-start = "0s"
-style = "default"
-)";
+	const char* kCone = TestSupport::kConeScenario;
 
-	// Fresh data folder per test under <temp>/bh_tests (as the scene_io tests use); removed on destruction
-	struct TempData {
-		fs::path root;
-		DataPaths paths;
-
-		TempData() {
-			static std::atomic<int> counter{0};
-			root = fs::temp_directory_path() / "bh_tests" /
-					("app_controller_" + std::to_string(counter++) + "_" +
-					std::to_string(fs::file_time_type::clock::now().time_since_epoch().count()));
-			paths = DataPaths{root};
-			write(paths.settings(), "[view]\ndefault_scenario = \"a\"\n");
-			write(paths.styles(), "");
-			write(paths.scenario("a"), kCone);
-			write(paths.scenario("b"), kCone);
-			write(paths.scenario("broken"), "name = = oops\n[[emitter\n");
-		}
-
-		TempData(const TempData&) = delete;
-
-		TempData& operator=(const TempData&) = delete;
-
-		~TempData() {
-			std::error_code ec;
-			fs::remove_all(root, ec);
-		}
-	};
+	bool mentions(const std::vector<std::string>& warnings, const std::string& text) {
+		return std::ranges::any_of(warnings, [&](const std::string& w) { return w.find(text) != std::string::npos; });
+	}
 }
 
 TEST_CASE("App Controller") {
@@ -201,5 +166,36 @@ TEST_CASE("App Controller") {
 		CHECK_FALSE(controller.reloadFromDisk());
 		CHECK(controller.simulation().scene().name == "changed");
 		CHECK(controller.lastError());
+	}
+
+	SECTION("Unknown style names are warned about until fixed") {
+		TempData data;
+		std::string text = kCone;
+		text.replace(text.find("\"default\""), 9, "\"lmie\"");
+		write(data.paths.scenario("typo"), text);
+		AppController controller(data.paths);
+		REQUIRE(controller.selectScenario("typo"));
+		CHECK(mentions(controller.warnings(), "lmie"));
+
+		const SceneModule::SceneDescription typo = controller.sceneDoc().data;
+		SceneModule::SceneDescription fixed = typo;
+		fixed.emitters[0].style = "default";
+		controller.editScene(fixed);
+		CHECK_FALSE(mentions(controller.warnings(), "lmie"));
+		controller.editScene(typo);
+		CHECK(mentions(controller.warnings(), "lmie"));
+
+		// A shared style with that name resolves it too
+		controller.editStyles({{"lmie", SceneModule::Style{}}});
+		CHECK_FALSE(mentions(controller.warnings(), "lmie"));
+	}
+
+	SECTION("Warnings of the shared styles file reach the UI") {
+		TempData data;
+		write(data.paths.styles(), "[styles.lime]\nwidth = 2\ncolour = \"#fff\"\n");
+		AppController controller(data.paths);
+		CHECK(mentions(controller.warnings(), "colour"));
+		REQUIRE(controller.selectScenario("b"));
+		CHECK(mentions(controller.warnings(), "colour"));
 	}
 }
