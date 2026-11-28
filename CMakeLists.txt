@@ -74,6 +74,7 @@ target_link_libraries(blackhole_core PUBLIC glm::glm)
 add_library(blackhole_io STATIC
 		src/toml/io_error.cpp
 		src/toml/io_error.h
+		src/toml/path_utf8.h
 		src/toml/toml_schema.cpp
 		src/toml/toml_schema.h
 		src/toml/toml_util.cpp

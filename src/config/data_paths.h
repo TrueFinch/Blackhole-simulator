@@ -9,6 +9,8 @@
 #include <string>
 #include <string_view>
 
+#include "toml/path_utf8.h"
+
 namespace SceneModule {
 	// Where the config files and scenarios live: <root>/config and <root>/scenarios.
 	struct DataPaths {
@@ -21,7 +23,7 @@ namespace SceneModule {
 		[[nodiscard]] std::filesystem::path scenarios() const { return root / "scenarios"; }
 
 		[[nodiscard]] std::filesystem::path scenario(std::string_view name) const {
-			return scenarios() / (std::string(name) + ".toml");
+			return scenarios() / utf8ToPath(std::string(name) + ".toml");
 		}
 	};
 

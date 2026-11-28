@@ -5,6 +5,7 @@
 
 #include "scene/scene_io.h"
 
+#include "toml/path_utf8.h"
 #include "toml/toml_schema.h"
 #include "toml/toml_util.h"
 
@@ -190,7 +191,7 @@ namespace SceneModule {
 			return std::unexpected(root.error());
 		}
 
-		ReadState state{.file = path.string()};
+		ReadState state{.file = pathToUtf8(path)};
 		auto scene = readTable(*root, sceneSchema(world), state);
 		if (!scene) {
 			return std::unexpected(scene.error());
@@ -216,7 +217,7 @@ namespace SceneModule {
 		if (!root) {
 			return std::unexpected(root.error());
 		}
-		ReadState state{.file = path.string()};
+		ReadState state{.file = pathToUtf8(path)};
 		auto read = readTable(*root, stylesFileSchema(), state);
 		if (!read) {
 			return std::unexpected(read.error());

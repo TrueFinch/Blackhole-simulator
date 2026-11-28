@@ -63,7 +63,7 @@ std::vector<std::string> UiModule::AppController::scenarioNames() const {
 	std::error_code ec;
 	for (std::filesystem::directory_iterator it(m_paths.scenarios(), ec), end; !ec && it != end; it.increment(ec)) {
 		if (it->is_regular_file(ec) && it->path().extension() == ".toml") {
-			names.push_back(it->path().stem().string());
+			names.push_back(SceneModule::pathToUtf8(it->path().stem()));
 		}
 	}
 	std::ranges::sort(names);

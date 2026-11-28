@@ -12,11 +12,13 @@
 #include <fstream>
 #include <sstream>
 
+#include "toml/path_utf8.h"
+
 namespace SceneModule {
 	std::expected<std::string, IoError> readTextFile(const std::filesystem::path& path) {
 		std::ifstream in(path, std::ios::binary);
 		if (!in) {
-			return std::unexpected(IoError{path.string(), 0, "", "cannot open file"});
+			return std::unexpected(IoError{pathToUtf8(path), 0, "", "cannot open file"});
 		}
 		std::stringstream buffer;
 		buffer << in.rdbuf();
@@ -39,11 +41,11 @@ namespace SceneModule {
 		if (!text) {
 			return std::unexpected(text.error());
 		}
-		return parseToml(*text, path.string());
+		return parseToml(*text, pathToUtf8(path));
 	}
 
 	std::expected<void, IoError> writeTomlFile(const toml::table& root, const std::filesystem::path& path) {
-		const std::string file = path.string();
+		const std::string file = pathToUtf8(path);
 		if (path.has_parent_path()) {
 			// create_directories returns false when the directory already exists, which is fine:
 			// only `ec` signals a real failure.

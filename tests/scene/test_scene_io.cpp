@@ -11,7 +11,9 @@
 #include <fstream>
 #include <sstream>
 
+#include "config/data_paths.h"
 #include "scene/scene_io.h"
+#include "toml/path_utf8.h"
 #include "toml/toml_util.h"
 
 using namespace SceneModule;
@@ -420,5 +422,27 @@ TEST_CASE("Scene IO") {
 		REQUIRE(warnings.size() == 1);
 		CHECK(warnings[0].find("styles.x.bogus") != std::string::npos);
 		CHECK(loadStyles(path).has_value()); // the warnings parameter is optional
+	}
+
+	SECTION("Cyrillic file names load, save and appear in errors as UTF-8") {
+		const std::string name = "наблюдатель";
+		CHECK(pathToUtf8(utf8ToPath(name + ".toml")) == name + ".toml");
+		const DataPaths paths{tempPath("utf8_names")};
+		const std::filesystem::path path = paths.scenario(name);
+		CHECK(pathToUtf8(path.filename()) == name + ".toml");
+
+		SceneDescription scene;
+		scene.name = "Наблюдатель";
+		REQUIRE(saveScene(scene, path).has_value());
+		auto loaded = loadScene(path, kWorld);
+		REQUIRE(loaded.has_value());
+		CHECK(loaded->scene.name == "Наблюдатель");
+
+		auto missing = loadScene(paths.scenario("нет такого"), kWorld);
+		REQUIRE_FALSE(missing.has_value());
+		CHECK(missing.error().file.find("нет такого.toml") != std::string::npos);
+
+		std::error_code ec;
+		std::filesystem::remove_all(paths.root, ec);
 	}
 }
