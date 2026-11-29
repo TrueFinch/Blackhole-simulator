@@ -21,6 +21,14 @@ namespace {
 	void setColor(const RenderModule::Color& color) {
 		glColor4f(color.r, color.g, color.b, color.a);
 	}
+
+	void GLAPIENTRY onGlDebugMessage(GLenum /*source*/, GLenum /*type*/, GLuint /*id*/,
+		const GLenum severity, GLsizei /*length*/, const GLchar* message, const void* /*userParam*/) {
+		if (severity == GL_DEBUG_SEVERITY_NOTIFICATION) {
+			return;
+		}
+		std::cerr << "GL: " << message << "\n";
+	}
 } // namespace
 
 RenderModule::RenderEngine::GlfwContext::GlfwContext() {
@@ -38,6 +46,11 @@ RenderModule::RenderEngine::GlfwContext::~GlfwContext() {
 
 RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view title)
 	: m_window(nullptr, &glfwDestroyWindow) {
+
+#ifndef NDEBUG
+	glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GL_TRUE);
+#endif
+
 	m_window.reset(glfwCreateWindow(width, height, title.data(), nullptr, nullptr));
 
 	if (!m_window) {
@@ -60,6 +73,13 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 	if (const auto err_code = glewInit(); err_code != GLEW_OK) {
 		std::cerr << "GLEW error: " << glewGetErrorString(err_code) << '\n';
 		throw std::runtime_error("GLEW initialization failed");
+	}
+
+	if (glDebugMessageCallback != nullptr) {
+		glEnable(GL_DEBUG_OUTPUT);
+		// Call the callback inside the failing GL call, so a breakpoint shows the culprit in the stack
+		glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+		glDebugMessageCallback(onGlDebugMessage, nullptr);
 	}
 
 	// Sets the rendering area within the window
