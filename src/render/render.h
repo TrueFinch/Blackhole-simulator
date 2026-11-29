@@ -91,5 +91,8 @@ namespace RenderModule {
 		GlfwContext m_glfw;
 		std::unique_ptr<GLFWwindow, void(*)(GLFWwindow*)> m_window;
 		glm::ivec2 m_framebufferSize{0};
+
+		unsigned int m_program = 0;      // GLuint
+		int m_projectionLocation = -1;   // GLint
 	};
 } // namespace RenderModule

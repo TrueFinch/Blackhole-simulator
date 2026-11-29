@@ -13,6 +13,76 @@
 #include "core/constants.h"
 
 namespace {
+	constexpr const char* kVertexShader = R"glsl(
+#version 330 core
+layout(location = 0) in vec2 aPos;    // ColoredPoint::pos
+layout(location = 1) in vec4 aColor;  // ColoredPoint::color
+uniform mat4 uProjection;
+out vec4 vColor;
+void main() {
+	gl_Position = uProjection * vec4(aPos, 0.0, 1.0);
+	vColor = aColor;
+}
+)glsl";
+
+	constexpr const char* kFragmentShader = R"glsl(
+#version 330 core
+in vec4 vColor;
+out vec4 fragColor;
+void main() {
+	fragColor = vColor;
+}
+)glsl";
+
+	GLuint compileShader(GLenum type, const char* source) {
+		const GLuint shader = glCreateShader(type);
+		glShaderSource(shader, 1, &source, nullptr);
+		glCompileShader(shader);
+
+		GLint ok = GL_FALSE;
+		glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+		if (ok != GL_TRUE) {
+			GLint length = 0;
+			glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+			std::string log(static_cast<std::size_t>(length), '\0');
+			glGetShaderInfoLog(shader, length, nullptr, log.data());
+			glDeleteShader(shader);
+			throw std::runtime_error("Shader compilation failed: " + log);
+		}
+		return shader;
+	}
+
+	GLuint linkProgram(const char* vertexSource, const char* fragmentSource) {
+		const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
+		GLuint fragment = 0;
+		try {
+			fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
+		} catch (...) {
+			glDeleteShader(vertex);
+			throw;
+		}
+
+		const GLuint program = glCreateProgram();
+		glAttachShader(program, vertex);
+		glAttachShader(program, fragment);
+		glLinkProgram(program);
+		// The program keeps the compiled code; the shader objects are no longer needed
+		glDeleteShader(vertex);
+		glDeleteShader(fragment);
+
+		GLint ok = GL_FALSE;
+		glGetProgramiv(program, GL_LINK_STATUS, &ok);
+		if (ok != GL_TRUE) {
+			GLint length = 0;
+			glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+			std::string log(static_cast<std::size_t>(length), '\0');
+			glGetProgramInfoLog(program, length, nullptr, log.data());
+			glDeleteProgram(program);
+			throw std::runtime_error("Shader program linking failed: " + log);
+		}
+		return program;
+	}
+
 	glm::vec2 pointOnCircle(glm::vec2 center, float radius, int i, int segments) {
 		const auto angle = static_cast<float>(i) * 2.0f * PhysicsModule::kPi / static_cast<float>(segments);
 		return {center.x + radius * std::cos(angle), center.y + radius * std::sin(angle)};
@@ -46,7 +116,8 @@ RenderModule::RenderEngine::GlfwContext::~GlfwContext() {
 
 RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view title)
 	: m_window(nullptr, &glfwDestroyWindow) {
-
+	// verify type for m_program is valid
+	static_assert(std::is_same_v<GLuint, unsigned int>);
 #ifndef NDEBUG
 	glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GL_TRUE);
 #endif
@@ -102,9 +173,14 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 	// it also makes the fading ray trails transparent
 	glEnable(GL_BLEND);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+	m_program = linkProgram(kVertexShader, kFragmentShader);
+	m_projectionLocation = glGetUniformLocation(m_program, "uProjection");
 }
 
-RenderModule::RenderEngine::~RenderEngine() = default;
+RenderModule::RenderEngine::~RenderEngine() {
+	glDeleteProgram(m_program);
+}
 
 void RenderModule::RenderEngine::beginFrame(const glm::mat4& projection) { // NOLINT(*-convert-member-functions-to-static)
 	// Clear screen with the background color
