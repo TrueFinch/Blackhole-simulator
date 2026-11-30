@@ -145,6 +145,11 @@ namespace UiModule {
 
 		bool saveSettings();
 
+		// Writes an empty scenario scenarios/<name>.toml (named after the file) and selects it, dropping
+		// unsaved scene edits (the UI asks first). Refuses a name that is not a plain file name or is
+		// taken; then sets lastError() and nothing changes
+		bool newScenario(const std::string& name);
+
 		// The UI asks before selectScenario/reloadFromDisk when this is true
 		[[nodiscard]] bool needsConfirmation() const { return m_scene.dirty(); }
 

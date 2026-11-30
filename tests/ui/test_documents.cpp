@@ -139,6 +139,35 @@ TEST_CASE("Documents") {
 		CHECK(controller.scenarioNames().size() == 3);
 	}
 
+	SECTION("New scenario is written empty and selected") {
+		TempData data;
+		AppController controller(data.paths);
+		controller.editScene(withRays(controller, 3));
+		REQUIRE(controller.newScenario("fresh"));
+		CHECK(controller.currentScenario() == "fresh");
+		CHECK_FALSE(controller.sceneDoc().dirty());
+		CHECK(controller.sceneDoc().data.name == "fresh");
+		CHECK(controller.sceneDoc().data.emitters.empty());
+		CHECK(controller.simulation().rays().empty());
+		const auto names = controller.scenarioNames();
+		CHECK(std::ranges::find(names, "fresh") != names.end());
+		// The edits of the previous scenario were dropped, not saved
+		REQUIRE(controller.selectScenario("a"));
+		CHECK(controller.sceneDoc().data.emitters[0].rays == 1);
+	}
+
+	SECTION("New scenario refuses a taken or invalid name") {
+		TempData data;
+		AppController controller(data.paths);
+		const std::string before = readFile(data.paths.scenario("b"));
+		CHECK_FALSE(controller.newScenario("b"));
+		CHECK(controller.lastError());
+		CHECK(readFile(data.paths.scenario("b")) == before);
+		CHECK_FALSE(controller.newScenario("a/b"));
+		CHECK(controller.currentScenario() == "a");
+		CHECK(controller.scenarioNames().size() == 3);
+	}
+
 	SECTION("Cyrillic scenario name saves and loads") {
 		TempData data;
 		AppController controller(data.paths);

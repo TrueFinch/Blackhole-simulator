@@ -330,6 +330,25 @@ bool UiModule::AppController::saveScenarioAs(const std::string& name) {
 	return true;
 }
 
+bool UiModule::AppController::newScenario(const std::string& name) {
+	if (!validScenarioName(name)) {
+		m_lastError = "Invalid scenario name: " + name;
+		return false;
+	}
+	const std::filesystem::path path = m_paths.scenario(name);
+	if (std::error_code ec; std::filesystem::exists(path, ec)) {
+		m_lastError = "Scenario already exists: " + name;
+		return false;
+	}
+	SceneModule::SceneDescription scene;
+	scene.name = name;
+	if (auto saved = SceneModule::saveScene(scene, path, m_settings.data.world); !saved) {
+		m_lastError = SceneModule::formatError(saved.error());
+		return false;
+	}
+	return selectScenario(name);
+}
+
 bool UiModule::AppController::saveStyles() {
 	return finishSave(m_styles, SceneModule::saveStyles(m_styles.data, m_styles.path));
 }

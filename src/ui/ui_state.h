@@ -10,14 +10,17 @@
 #include "ui/app_controller.h"
 
 namespace UiModule {
-	// State owned by the UI layer (not the controller): confirmation modals, the "save as" popup, the seek field.
-	// Hotkeys and buttons go through the request* functions so both open the same modals.
+	// State owned by the UI layer (not the controller): confirmation modals, the "save as" and "new
+	// scenario" popups, the seek field. Hotkeys and buttons go through the request* functions so both
+	// open the same modals.
 	struct UiState {
-		enum class Pending { None, SelectScenario, Reload };
+		enum class Pending { None, SelectScenario, Reload, NewScenario };
 		enum class EditorTab { Scene, Styles, Settings };
 
 		Pending pending = Pending::None; // action waiting for the answer of the confirm modal
-		std::string pendingScenario;
+		std::string pendingScenario; // the scenario to select or create
+		bool openNewScenario = false;
+		std::string newScenarioName;
 		bool openConfirm = false;
 		bool openCommentsWarning = false;
 		bool commentsContinuesPending = false; // after saving, perform the pending action
@@ -33,6 +36,9 @@ namespace UiModule {
 
 	// Reload from disk and restart (Shift+R), dropping the scene edits: same as above
 	void requestReload(AppController& controller, UiState& state);
+
+	// Creates an empty scenario and switches to it (AppController::newScenario): same as above
+	void requestNewScenario(AppController& controller, UiState& state, const std::string& name);
 
 	// Performs the action waiting in the state and clears it
 	void performPending(AppController& controller, UiState& state);

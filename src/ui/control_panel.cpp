@@ -21,6 +21,7 @@ namespace {
 	constexpr const char* kConfirmPopup = "Unsaved changes";
 	constexpr const char* kCommentsPopup = "Comments will be lost";
 	constexpr const char* kSaveAsPopup = "Save as";
+	constexpr const char* kNewScenarioPopup = "New scenario";
 
 	// Button with a tooltip naming its hotkey; true when clicked
 	bool buttonWithKey(const char* label, const char* key) {
@@ -37,7 +38,10 @@ namespace {
 		if (controller.sceneDoc().dirty()) {
 			preview += " *";
 		}
-		ImGui::SetNextItemWidth(-1.f);
+		const char* newLabel = "New...";
+		const ImGuiStyle& style = ImGui::GetStyle();
+		const float newWidth = ImGui::CalcTextSize(newLabel).x + 2.f * style.FramePadding.x;
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - newWidth - style.ItemSpacing.x);
 		if (ImGui::BeginCombo("##scenario", preview.c_str())) {
 			const std::vector<std::string> names = controller.scenarioNames();
 			for (const std::string& name: names) {
@@ -47,6 +51,12 @@ namespace {
 			}
 			ImGui::EndCombo();
 		}
+		ImGui::SameLine();
+		if (ImGui::Button(newLabel)) {
+			state.openNewScenario = true;
+			state.newScenarioName.clear();
+		}
+		ImGui::SetItemTooltip("Create an empty scenario and switch to it");
 	}
 
 	void drawConfirmModal(UiModule::AppController& controller, UiModule::UiState& state) {
@@ -125,6 +135,44 @@ namespace {
 				state.saveAsOverwrite = false;
 			}
 		}
+		ImGui::SameLine();
+		if (ImGui::Button("Cancel")) {
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+	}
+
+	void drawNewScenarioModal(UiModule::AppController& controller, UiModule::UiState& state) {
+		if (state.openNewScenario) {
+			ImGui::OpenPopup(kNewScenarioPopup);
+			state.openNewScenario = false;
+		}
+		if (!ImGui::BeginPopupModal(kNewScenarioPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+			return;
+		}
+		char buffer[128];
+		std::snprintf(buffer, sizeof(buffer), "%s", state.newScenarioName.c_str());
+		if (ImGui::IsWindowAppearing()) {
+			ImGui::SetKeyboardFocusHere();
+		}
+		if (ImGui::InputText("Name", buffer, sizeof(buffer))) {
+			state.newScenarioName = buffer;
+		}
+		const std::string& name = state.newScenarioName;
+		const std::vector<std::string> names = controller.scenarioNames();
+		const bool taken = std::ranges::find(names, name) != names.end();
+		const bool valid = UiModule::validScenarioName(name);
+		if (taken) {
+			ImGui::TextColored(kErrorColor, "A scenario with this name exists");
+		} else if (!name.empty() && !valid) {
+			ImGui::TextColored(kErrorColor, "Not a valid file name");
+		}
+		ImGui::BeginDisabled(taken || !valid);
+		if (ImGui::Button("Create")) {
+			ImGui::CloseCurrentPopup();
+			UiModule::requestNewScenario(controller, state, name);
+		}
+		ImGui::EndDisabled();
 		ImGui::SameLine();
 		if (ImGui::Button("Cancel")) {
 			ImGui::CloseCurrentPopup();
@@ -214,6 +262,7 @@ void UiModule::drawControlPanel(AppController& controller, UiState& state) {
 	drawConfirmModal(controller, state);
 	drawCommentsModal(controller, state);
 	drawSaveAsModal(controller, state);
+	drawNewScenarioModal(controller, state);
 	// A modal closed some other way (Escape) must not leave the action pending
 	if (state.pending != UiState::Pending::None && !state.openConfirm && !state.openCommentsWarning &&
 		!ImGui::IsPopupOpen(kConfirmPopup) && !ImGui::IsPopupOpen(kCommentsPopup)) {

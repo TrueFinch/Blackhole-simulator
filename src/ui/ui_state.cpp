@@ -30,6 +30,19 @@ void UiModule::requestReload(AppController& controller, UiState& state) {
 	state.openConfirm = true;
 }
 
+void UiModule::requestNewScenario(AppController& controller, UiState& state, const std::string& name) {
+	if (state.pending != UiState::Pending::None) {
+		return;
+	}
+	if (!controller.needsConfirmation()) {
+		controller.newScenario(name);
+		return;
+	}
+	state.pending = UiState::Pending::NewScenario;
+	state.pendingScenario = name;
+	state.openConfirm = true;
+}
+
 void UiModule::performPending(AppController& controller, UiState& state) {
 	const UiState::Pending action = state.pending;
 	state.pending = UiState::Pending::None;
@@ -37,6 +50,8 @@ void UiModule::performPending(AppController& controller, UiState& state) {
 		controller.selectScenario(state.pendingScenario);
 	} else if (action == UiState::Pending::Reload) {
 		controller.reloadFromDisk();
+	} else if (action == UiState::Pending::NewScenario) {
+		controller.newScenario(state.pendingScenario);
 	}
 }
 

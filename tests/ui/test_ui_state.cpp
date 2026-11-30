@@ -36,6 +36,32 @@ namespace {
 	}
 }
 
+TEST_CASE("New scenario request") {
+	SECTION("Without unsaved edits it is created at once") {
+		TempData data;
+		AppController controller(data.paths);
+		UiState state;
+		UiModule::requestNewScenario(controller, state, "fresh");
+		CHECK(controller.currentScenario() == "fresh");
+		CHECK_FALSE(state.openConfirm);
+	}
+
+	SECTION("Unsaved edits ask first, then the pending action creates it") {
+		TempData data;
+		AppController controller(data.paths);
+		UiState state;
+		editAll(controller);
+		UiModule::requestNewScenario(controller, state, "fresh");
+		CHECK(state.openConfirm);
+		CHECK(state.pending == UiState::Pending::NewScenario);
+		CHECK(controller.currentScenario() == "a");
+
+		UiModule::performPending(controller, state); // "Don't save"
+		CHECK(controller.currentScenario() == "fresh");
+		CHECK(state.pending == UiState::Pending::None);
+	}
+}
+
 TEST_CASE("Save requests of the editor tabs") {
 	SECTION("Saving a tab saves only its document") {
 		TempData data;
