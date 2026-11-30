@@ -23,8 +23,8 @@ namespace RenderModule {
 		Color color;
 	};
 
-	// Low-level rendering backend: owns the window and the OpenGL context and
-	// draws generic primitives in world coordinates. Knows nothing about
+	// Low-level rendering backend: owns the window, the OpenGL 3.3 core context and the shader
+	// program, and draws generic primitives in world coordinates. Knows nothing about
 	// the simulation and its objects.
 	class RenderEngine {
 	public:
@@ -69,6 +69,7 @@ namespace RenderModule {
 
 		void drawPoint(glm::vec2 pos, float size, const Color& color) const;
 
+		// Round points with a soft edge, `size` pixels across
 		void drawPoints(std::span<const ColoredPoint> points, float size) const;
 
 		// Polyline with a color per vertex (interpolated along the segments)
@@ -102,6 +103,7 @@ namespace RenderModule {
 
 		unsigned int m_program = 0;      // GLuint
 		int m_projectionLocation = -1;   // GLint
+		int m_roundPointsLocation = -1;  // GLint
 
 		unsigned int m_vao = 0;
 		unsigned int m_vbo = 0;

@@ -10,7 +10,7 @@
 struct GLFWwindow;
 
 namespace UiModule {
-	// RAII wrapper over the Dear ImGui context with the GLFW + OpenGL2 backends.
+	// RAII wrapper over the Dear ImGui context with the GLFW + OpenGL3 backends.
 	// Per frame: beginFrame(), widgets, endFrame() (renders the draw data, call before swapping buffers).
 	class ImGuiLayer {
 	public:

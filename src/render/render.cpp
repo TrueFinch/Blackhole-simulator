@@ -28,9 +28,17 @@ void main() {
 	constexpr const char* kFragmentShader = R"glsl(
 #version 330 core
 in vec4 vColor;
+uniform bool uRoundPoints;  // gl_PointCoord is only defined while drawing points
 out vec4 fragColor;
 void main() {
-	fragColor = vColor;
+	float alpha = vColor.a;
+	if (uRoundPoints) {
+		// Fade out over about one pixel at the edge of the inscribed circle
+		float d = length(gl_PointCoord - vec2(0.5));
+		float edge = fwidth(d);
+		alpha *= 1.0 - smoothstep(0.5 - edge, 0.5, d);
+	}
+	fragColor = vec4(vColor.rgb, alpha);
 }
 )glsl";
 
@@ -233,6 +241,7 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 
 	m_program = linkProgram(kVertexShader, kFragmentShader);
 	m_projectionLocation = glGetUniformLocation(m_program, "uProjection");
+	m_roundPointsLocation = glGetUniformLocation(m_program, "uRoundPoints");
 
 	glGenVertexArrays(1, &m_vao);
 	glGenBuffers(1, &m_vbo);
@@ -345,8 +354,12 @@ void RenderModule::RenderEngine::drawPoint(glm::vec2 pos, float size, const Colo
 }
 
 void RenderModule::RenderEngine::drawPoints(std::span<const ColoredPoint> points, float size) const {
+	glUseProgram(m_program); // glUniform* writes to the current program
+	glUniform1i(m_roundPointsLocation, GL_TRUE);
 	glPointSize(size);
 	drawVertices(GL_POINTS, points);
+	// The uniform stays in the program: switch it off for lines and triangles
+	glUniform1i(m_roundPointsLocation, GL_FALSE);
 }
 
 void RenderModule::RenderEngine::drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth) {
