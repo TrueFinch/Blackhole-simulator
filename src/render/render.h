@@ -5,6 +5,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -45,6 +46,10 @@ namespace RenderModule {
 
 		// Current framebuffer size in pixels, kept up to date by the resize callback
 		[[nodiscard]] glm::ivec2 framebufferSize() const { return m_framebufferSize; }
+
+		// Window size in screen coordinates (what the constructor takes), or nullopt while the window
+		// is minimized or maximized: then it is not the size to restore next time
+		[[nodiscard]] std::optional<glm::ivec2> restorableWindowSize() const;
 
 		// Native window handle, for attaching UI backends
 		[[nodiscard]] GLFWwindow* nativeWindow() const { return m_window.get(); }

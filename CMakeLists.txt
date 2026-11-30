@@ -42,7 +42,7 @@ target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
 # src/ layout (includes are written relative to src/, e.g. "core/ray.h"):
 #   core/    physics, rays, simulation, emitters; scene description and settings data — glm only
 #   toml/    generic TOML layer: IoError, helpers, field schemas
-#   config/  reading and writing config/settings.toml, where the data files live
+#   config/  reading and writing config/settings.toml and the window state, where the data files live
 #   scene/   reading and writing scenario and style files (scenarios/*.toml, config/styles.toml)
 #   render/  OpenGL primitives
 #   view/    scene drawing: rays, black hole, starfield; its GL-free math (trail colors, view fit)
@@ -83,6 +83,8 @@ add_library(blackhole_io STATIC
 		src/config/data_paths.h
 		src/config/settings_io.cpp
 		src/config/settings_io.h
+		src/config/window_state_io.cpp
+		src/config/window_state_io.h
 		src/scene/scene_io.cpp
 		src/scene/scene_io.h
 )
@@ -164,6 +166,7 @@ add_executable(tests
 		tests/toml/test_toml_schema.cpp
 		tests/config/test_data_paths.cpp
 		tests/config/test_settings.cpp
+		tests/config/test_window_state.cpp
 		tests/scene/test_scene_io.cpp
 		tests/scene/test_data_files.cpp
 		tests/view/test_trail_color.cpp

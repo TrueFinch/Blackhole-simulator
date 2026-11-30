@@ -6,10 +6,12 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "config/data_paths.h"
+#include "config/window_state_io.h"
 #include "core/simulation.h"
 #include "render/render.h"
 #include "ui/app_controller.h"
@@ -42,7 +44,19 @@ int main(int argc, char** argv) {
 			std::cerr << warning << '\n';
 		}
 
-		RenderEngine engine(settings.window.width, settings.window.height, "2D Black Hole Simulator");
+		// The size of the last run; settings.toml only gives the size of the first one
+		SceneModule::WindowSettings window = settings.window;
+		std::vector<std::string> windowWarnings;
+		if (auto saved = SceneModule::loadWindowState(paths.windowState(), &windowWarnings); !saved) {
+			std::cerr << SceneModule::formatError(saved.error()) << '\n';
+		} else if (saved->has_value()) {
+			window = **saved;
+		}
+		for (const std::string& warning: windowWarnings) {
+			std::cerr << warning << '\n';
+		}
+
+		RenderEngine engine(window.width, window.height, "2D Black Hole Simulator");
 		UiModule::ImGuiLayer imgui(engine.nativeWindow(), BLACKHOLE_FONT_PATH);
 		auto sceneRenderer = std::make_unique<SceneRenderer>(settings.view.stars, settings.world);
 		SceneModule::Settings lastSettings = settings;
@@ -79,6 +93,13 @@ int main(int argc, char** argv) {
 			UiModule::drawEditorPanel(controller, uiState);
 			imgui.endFrame(); // before the swap
 			engine.endFrame();
+		}
+
+		// A minimized or maximized window keeps the size saved before
+		if (const auto size = engine.restorableWindowSize()) {
+			if (auto saved = SceneModule::saveWindowState({size->x, size->y}, paths.windowState()); !saved) {
+				std::cerr << SceneModule::formatError(saved.error()) << '\n';
+			}
 		}
 	} catch (const std::exception& e) {
 		std::cerr << "Fatal error: " << e.what() << '\n';

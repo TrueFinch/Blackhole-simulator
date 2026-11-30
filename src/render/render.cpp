@@ -296,6 +296,20 @@ void RenderModule::RenderEngine::endFrame() const {
 	glfwPollEvents();
 }
 
+std::optional<glm::ivec2> RenderModule::RenderEngine::restorableWindowSize() const {
+	GLFWwindow* window = m_window.get();
+	if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) == GLFW_TRUE ||
+		glfwGetWindowAttrib(window, GLFW_MAXIMIZED) == GLFW_TRUE) {
+		return std::nullopt;
+	}
+	glm::ivec2 size;
+	glfwGetWindowSize(window, &size.x, &size.y);
+	if (size.x <= 0 || size.y <= 0) {
+		return std::nullopt;
+	}
+	return size;
+}
+
 bool RenderModule::RenderEngine::shouldClose() const {
 	return glfwWindowShouldClose(m_window.get()) == GLFW_TRUE;
 }

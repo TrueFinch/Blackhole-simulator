@@ -91,3 +91,7 @@ cmake-build-*/
 
 # IntelliJ build output
 out/
+
+### Blackhole simulator
+# Per-machine UI state written by the app: window size
+config/local/
