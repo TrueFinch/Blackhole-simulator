@@ -285,9 +285,31 @@ namespace {
 		controller.editScene(std::move(scene));
 	}
 
+	// Save button of a tab, disabled while the document has nothing to save; true when clicked
+	bool saveButton(bool dirty, const ImVec2& size, const char* what = nullptr) {
+		ImGui::BeginDisabled(!dirty);
+		const bool clicked = ImGui::Button("Save", size);
+		ImGui::EndDisabled();
+		if (what) {
+			ImGui::SetItemTooltip("%s\nCtrl+S on this tab; Ctrl+Shift+S saves everything", what);
+		} else {
+			ImGui::SetItemTooltip("Ctrl+S on this tab; Ctrl+Shift+S saves everything");
+		}
+		return clicked;
+	}
+
 	// Row of buttons above the scrolling scene contents
-	void drawSceneToolbar(UiModule::AppController& controller) {
+	void drawSceneToolbar(UiModule::AppController& controller, UiModule::UiState& state) {
 		const float half = halfWidth();
+		if (saveButton(controller.sceneDoc().dirty(), {half, 0.f}, "Saves the scenario file with its own styles")) {
+			UiModule::requestSave(controller, state, false);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Save as...", {half, 0.f})) {
+			state.openSaveAs = true;
+			state.saveAsOverwrite = false;
+			state.saveAsName = controller.currentScenario();
+		}
 		if (ImGui::Button("+ Emitter", {half, 0.f})) {
 			addEmitter(controller);
 		}
@@ -596,6 +618,10 @@ namespace {
 
 	// Row of buttons above the scrolling list of styles
 	void drawStylesToolbar(UiModule::AppController& controller) {
+		if (saveButton(controller.stylesDoc().dirty(), {-1.f, 0.f},
+					"Saves the shared styles (config/styles.toml); scenario styles are saved with the scenario")) {
+			controller.saveStyles();
+		}
 		const float half = halfWidth();
 		if (ImGui::Button("+ Scenario style", {half, 0.f})) {
 			addStyle(controller, StyleScope::Scene);
@@ -634,12 +660,6 @@ namespace {
 		if (action) {
 			applyStyleAction(controller, *action);
 		}
-		ImGui::Separator();
-		ImGui::TextDisabled("Scenario styles are saved with the scenario.");
-		if (ImGui::Button("Save styles", {-1.f, 0.f})) {
-			controller.saveStyles();
-		}
-		ImGui::SetItemTooltip("Ctrl+S on this tab; Ctrl+Shift+S saves everything");
 	}
 
 	void drawSettingsTab(UiModule::AppController& controller) {
@@ -660,11 +680,13 @@ namespace {
 		if (changed) {
 			controller.editSettings(std::move(settings));
 		}
-		ImGui::Separator();
-		if (ImGui::Button("Save settings", {-1.f, 0.f})) {
+	}
+
+	void drawSettingsToolbar(UiModule::AppController& controller) {
+		if (saveButton(controller.settingsDoc().dirty(), {-1.f, 0.f}, "Saves config/settings.toml")) {
 			controller.saveSettings();
 		}
-		ImGui::SetItemTooltip("Ctrl+S on this tab; Ctrl+Shift+S saves everything");
+		ImGui::Separator();
 	}
 
 	// Tab label with an asterisk while the document is dirty; the part after ### keeps the ID stable
@@ -694,7 +716,7 @@ void UiModule::drawEditorPanel(AppController& controller, UiState& state) {
 		if (ImGui::BeginTabBar("##editorTabs")) {
 			if (ImGui::BeginTabItem(tabLabel("Scene", controller.sceneDoc().dirty(), "scene").c_str())) {
 				state.editorTab = UiState::EditorTab::Scene;
-				drawSceneToolbar(controller);
+				drawSceneToolbar(controller, state);
 				scrollingContent([&] { drawSceneTab(controller); });
 				ImGui::EndTabItem();
 			}
@@ -706,6 +728,7 @@ void UiModule::drawEditorPanel(AppController& controller, UiState& state) {
 			}
 			if (ImGui::BeginTabItem(tabLabel("Settings", controller.settingsDoc().dirty(), "settings").c_str())) {
 				state.editorTab = UiState::EditorTab::Settings;
+				drawSettingsToolbar(controller);
 				scrollingContent([&] { drawSettingsTab(controller); });
 				ImGui::EndTabItem();
 			}

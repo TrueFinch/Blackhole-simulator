@@ -22,11 +22,6 @@ namespace {
 	constexpr const char* kCommentsPopup = "Comments will be lost";
 	constexpr const char* kSaveAsPopup = "Save as";
 
-	// Width of one of two buttons sharing a row
-	float halfWidth() {
-		return (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-	}
-
 	// Button with a tooltip naming its hotkey; true when clicked
 	bool buttonWithKey(const char* label, const char* key) {
 		const bool clicked = ImGui::Button(label);
@@ -51,24 +46,6 @@ namespace {
 				}
 			}
 			ImGui::EndCombo();
-		}
-	}
-
-	void drawSaveButtons(UiModule::AppController& controller, UiModule::UiState& state) {
-		ImGui::Separator();
-		const float half = halfWidth();
-		if (ImGui::Button("Save", {half, 0.f})) {
-			UiModule::requestSave(controller, state, false);
-		}
-		ImGui::SetItemTooltip("Ctrl+S on the Scene tab of the editor; Ctrl+Shift+S saves everything");
-		ImGui::SameLine();
-		if (ImGui::Button("Save as...", {half, 0.f})) {
-			state.openSaveAs = true;
-			state.saveAsOverwrite = false;
-			state.saveAsName = controller.currentScenario();
-		}
-		if (ImGui::Button("Reload from disk", {-1.f, 0.f})) {
-			UiModule::requestReload(controller, state);
 		}
 	}
 
@@ -230,9 +207,10 @@ void UiModule::drawControlPanel(AppController& controller, UiState& state) {
 		}
 		ImGui::Text("Current frame: %d", controller.simulation().stepIndex());
 
-		drawSaveButtons(controller, state);
+		ImGui::Separator();
 		drawMessages(controller);
 	}
+	// The modals of the whole UI (the editor's save buttons and the hotkeys open them too) are drawn here
 	drawConfirmModal(controller, state);
 	drawCommentsModal(controller, state);
 	drawSaveAsModal(controller, state);
