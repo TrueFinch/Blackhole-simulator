@@ -41,7 +41,7 @@ namespace RenderModule {
 		~RenderEngine();
 
 		// Clear the screen and use the projection to map world coordinates onto the window
-		void beginFrame(const glm::mat4& projection) const;
+		void beginFrame(const glm::mat4& projection);
 
 		// Current framebuffer size in pixels, kept up to date by the resize callback
 		[[nodiscard]] glm::ivec2 framebufferSize() const { return m_framebufferSize; }
@@ -72,7 +72,7 @@ namespace RenderModule {
 		void drawPoints(std::span<const ColoredPoint> points, float size) const;
 
 		// Polyline with a color per vertex (interpolated along the segments)
-		void drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth) const;
+		void drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth);
 
 	private:
 		static constexpr Color kBackgroundColor{0.06f, 0.06f, 0.08f, 1.0f};
@@ -90,8 +90,10 @@ namespace RenderModule {
 		// Uploads the vertices and draws them; mode is a GL primitive type (GL_LINE_STRIP, ...)
 		void drawVertices(unsigned int mode, std::span<const ColoredPoint> vertices) const;
 
-		// Reused vertex storage for primitives built on the CPU (circles)
+		// Reused vertex storage for primitives built on the CPU (circles, thick lines)
 		std::vector<ColoredPoint> m_scratch;
+		// Reused storage for the points of a circle outline before it becomes a thick strip
+		std::vector<ColoredPoint> m_circlePoints;
 		// Declared before m_window so glfwTerminate runs after the window is destroyed
 		// Do not change order
 		GlfwContext m_glfw;
@@ -103,5 +105,6 @@ namespace RenderModule {
 
 		unsigned int m_vao = 0;
 		unsigned int m_vbo = 0;
+		float m_worldPerPixel = 1.f;
 	};
 } // namespace RenderModule

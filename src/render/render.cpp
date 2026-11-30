@@ -97,6 +97,45 @@ void main() {
 		}
 		std::cerr << "GL: " << message << "\n";
 	}
+
+	// Appends a triangle strip `2 * halfWidth` wide along the polyline; `closed` joins the last point to the first
+	void appendThickStrip(std::span<const RenderModule::ColoredPoint> points, float halfWidth, bool closed,
+						  std::vector<RenderModule::ColoredPoint>& out) {
+		const std::size_t n = points.size();
+		if (n < 2) {
+			return;
+		}
+		const std::size_t base = out.size();
+		for (std::size_t i = 0; i < n; ++i) {
+			const glm::vec2 p = points[i].pos;
+			const bool hasPrev = closed || i > 0;
+			const bool hasNext = closed || i + 1 < n;
+			const glm::vec2 prev = points[(i + n - 1) % n].pos;
+			const glm::vec2 next = points[(i + 1) % n].pos;
+
+			const glm::vec2 dirOut = hasNext ? glm::normalize(next - p) : glm::normalize(p - prev);
+			const glm::vec2 dirIn = hasPrev ? glm::normalize(p - prev) : dirOut;
+			const glm::vec2 normal{-dirOut.y, dirOut.x};
+
+			glm::vec2 miter = normal;
+			float length = halfWidth;
+			if (const glm::vec2 sum = dirIn + dirOut; glm::dot(sum, sum) > 1e-6f) {  // not a U-turn
+				const glm::vec2 tangent = glm::normalize(sum);
+				miter = {-tangent.y, tangent.x};
+				// Longer at a corner to keep the width; clamped so sharp turns do not grow spikes
+				length = halfWidth / std::max(glm::dot(miter, normal), 0.5f);
+			}
+			out.push_back({p + miter * length, points[i].color});
+			out.push_back({p - miter * length, points[i].color});
+		}
+		if (closed) {
+			// Copies first: push_back may reallocate and invalidate references into `out`
+			const auto first = out[base];
+			const auto second = out[base + 1];
+			out.push_back(first);
+			out.push_back(second);
+		}
+	}
 } // namespace
 
 RenderModule::RenderEngine::GlfwContext::GlfwContext() {
@@ -130,7 +169,7 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 	static_assert(sizeof(ColoredPoint) == 6 * sizeof(float),
 				"ColoredPoint must be tightly packed: it is uploaded to the GPU as is");
 #ifndef NDEBUG
-	glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GL_TRUE);
+	glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
 #endif
 
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -195,7 +234,6 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 	m_program = linkProgram(kVertexShader, kFragmentShader);
 	m_projectionLocation = glGetUniformLocation(m_program, "uProjection");
 
-	// buffer and vertex array must inited after program
 	glGenVertexArrays(1, &m_vao);
 	glGenBuffers(1, &m_vbo);
 
@@ -212,21 +250,22 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 
 	glBindVertexArray(0);
 
+#ifndef NDEBUG
 	GLint profile = 0;
 	glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &profile);
-	std::cerr << glGetString(GL_VERSION)
+	std::cerr << "OpenGL " << glGetString(GL_VERSION)
 			  << ((profile & GL_CONTEXT_CORE_PROFILE_BIT) ? " core" : " compatibility") << '\n';
+#endif
 }
 
 RenderModule::RenderEngine::~RenderEngine() {
-	// buffer and vertex array must be deleted before program
 	glDeleteBuffers(1, &m_vbo);
 	glDeleteVertexArrays(1, &m_vao);
 
 	glDeleteProgram(m_program);
 }
 
-void RenderModule::RenderEngine::beginFrame(const glm::mat4& projection) const { // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::beginFrame(const glm::mat4& projection) {
 	// Clear screen with the background color
 	glClearColor(kBackgroundColor.r, kBackgroundColor.g, kBackgroundColor.b, kBackgroundColor.a);
 	glClear(GL_COLOR_BUFFER_BIT);
@@ -234,6 +273,11 @@ void RenderModule::RenderEngine::beginFrame(const glm::mat4& projection) const {
 	// Map world coordinates onto the viewport
 	glUseProgram(m_program);
 	glUniformMatrix4fv(m_projectionLocation, 1, GL_FALSE, &projection[0][0]);
+
+	// One pixel in world units, to give lines a width in pixels like glLineWidth did
+	if (m_framebufferSize.x > 0) {  // 0 while the window is minimized
+		m_worldPerPixel = 2.f / (projection[0][0] * static_cast<float>(m_framebufferSize.x));
+	}
 }
 
 void RenderModule::RenderEngine::endFrame() const {
@@ -266,24 +310,33 @@ void RenderModule::RenderEngine::drawCircleOutline(
 	glm::vec2 center, float radius, const Color& color, float lineWidth, int segments
 ) {
 	m_scratch.clear();
-	glLineWidth(lineWidth);
+	m_circlePoints.clear();
+	m_circlePoints.reserve(segments);
 	for (auto i = 0; i < segments; ++i) {
-		m_scratch.push_back({pointOnCircle(center, radius, i, segments), color});
+		m_circlePoints.push_back({pointOnCircle(center, radius, i, segments), color});
 	}
-	drawVertices(GL_LINE_LOOP, m_scratch);
+	appendThickStrip(m_circlePoints, 0.5f * lineWidth * m_worldPerPixel, true, m_scratch);
+	drawVertices(GL_TRIANGLE_STRIP, m_scratch);
 }
 
-void RenderModule::RenderEngine::drawDashedCircle( // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::drawDashedCircle(
 	glm::vec2 center, float radius, const Color& color, float lineWidth, int segments
 ) {
+	const float halfWidth = 0.5f * lineWidth * m_worldPerPixel;
 	m_scratch.clear();
-	glLineWidth(lineWidth);
-	// Draw every other segment to create dashes
+	// Every other segment is a dash: an independent quad of two triangles
 	for (auto i = 0; i < segments; i += 2) {
-		m_scratch.push_back({pointOnCircle(center, radius, i, segments), color});
-		m_scratch.push_back({pointOnCircle(center, radius, i + 1, segments), color});
+		const glm::vec2 p1 = pointOnCircle(center, radius, i, segments);
+		const glm::vec2 p2 = pointOnCircle(center, radius, i + 1, segments);
+		const glm::vec2 dir = glm::normalize(p2 - p1);
+		const glm::vec2 n = glm::vec2{-dir.y, dir.x} * halfWidth;
+		const ColoredPoint a{p1 + n, color};
+		const ColoredPoint b{p1 - n, color};
+		const ColoredPoint c{p2 + n, color};
+		const ColoredPoint d{p2 - n, color};
+		m_scratch.insert(m_scratch.end(), {a, b, c, c, b, d});
 	}
-	drawVertices(GL_LINES, m_scratch);
+	drawVertices(GL_TRIANGLES, m_scratch);
 }
 
 void RenderModule::RenderEngine::drawPoint(glm::vec2 pos, float size, const Color& color) const {
@@ -291,15 +344,13 @@ void RenderModule::RenderEngine::drawPoint(glm::vec2 pos, float size, const Colo
 	drawPoints({&point, 1}, size);
 }
 
-void RenderModule::RenderEngine::drawPoints(std::span<const ColoredPoint> points, float size) const { // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::drawPoints(std::span<const ColoredPoint> points, float size) const {
 	glPointSize(size);
 	drawVertices(GL_POINTS, points);
 }
 
-void RenderModule::RenderEngine::drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth) const { // NOLINT(*-convert-member-functions-to-static)
-	if (vertices.size() < 2) {
-		return;
-	}
-	glLineWidth(lineWidth);
-	drawVertices(GL_LINE_STRIP, vertices);
+void RenderModule::RenderEngine::drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth) {
+	m_scratch.clear();
+	appendThickStrip(vertices, 0.5f * lineWidth * m_worldPerPixel, false, m_scratch);
+	drawVertices(GL_TRIANGLE_STRIP, m_scratch);
 }
