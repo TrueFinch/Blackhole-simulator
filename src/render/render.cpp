@@ -133,6 +133,15 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 	glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GL_TRUE);
 #endif
 
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#ifdef __APPLE__
+	glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);  // macOS only creates forward-compatible contexts
+#endif
+	// 4x multisample antialiasing for every primitive
+	glfwWindowHint(GLFW_SAMPLES, 4);
+
 	m_window.reset(glfwCreateWindow(width, height, title.data(), nullptr, nullptr));
 
 	if (!m_window) {
@@ -157,6 +166,9 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 		throw std::runtime_error("GLEW initialization failed");
 	}
 
+	// glewInit may query extensions the legacy way, which is an error in a core context: discard it
+	glGetError();
+
 	if (glDebugMessageCallback != nullptr) {
 		glEnable(GL_DEBUG_OUTPUT);
 		// Call the callback inside the failing GL call, so a breakpoint shows the culprit in the stack
@@ -175,11 +187,6 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 		glViewport(0, 0, width, height);
 	});
 
-	// todo move parameter to settings
-	// Enable visual polish features (GL_LINE_SMOOTH, GL_BLEND, GL_NICEST hint)
-	// Generates partially transparent edge pixels
-	glEnable(GL_LINE_SMOOTH);
-	glHint(GL_LINE_SMOOTH_HINT, GL_NICEST);
 	// GL_BLEND with GL_SRC_ALPHA blends those pixels with the background,
 	// it also makes the fading ray trails transparent
 	glEnable(GL_BLEND);
@@ -204,6 +211,11 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 						  reinterpret_cast<const void*>(offsetof(ColoredPoint, color)));
 
 	glBindVertexArray(0);
+
+	GLint profile = 0;
+	glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &profile);
+	std::cerr << glGetString(GL_VERSION)
+			  << ((profile & GL_CONTEXT_CORE_PROFILE_BIT) ? " core" : " compatibility") << '\n';
 }
 
 RenderModule::RenderEngine::~RenderEngine() {
