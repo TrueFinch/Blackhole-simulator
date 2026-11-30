@@ -105,11 +105,14 @@ add_library(blackhole_view STATIC
 target_include_directories(blackhole_view PUBLIC src)
 target_link_libraries(blackhole_view PUBLIC blackhole_core)
 
-# Application logic (scenarios, time control) without OpenGL or ImGui, so it can be tested.
+# Application logic (scenarios, time control, the UI's modal and save requests) without OpenGL or
+# ImGui, so it can be tested.
 add_library(blackhole_app STATIC
 		src/ui/app_controller.cpp
 		src/ui/app_controller.h
 		src/ui/document.h
+		src/ui/ui_state.cpp
+		src/ui/ui_state.h
 )
 target_include_directories(blackhole_app PUBLIC src)
 target_link_libraries(blackhole_app PUBLIC blackhole_core blackhole_io)
@@ -132,8 +135,6 @@ add_executable(blackhole_simulator
 		src/ui/hotkeys.h
 		src/ui/editor_panel.cpp
 		src/ui/editor_panel.h
-		src/ui/ui_state.cpp
-		src/ui/ui_state.h
 )
 target_link_libraries(blackhole_simulator PRIVATE blackhole_core blackhole_io blackhole_view blackhole_app imgui ${DEPS})
 # System font from the fonts-dejavu-core package (see prepare.sh), it is not copied into the repository.
@@ -169,6 +170,7 @@ add_executable(tests
 		tests/view/test_view_fit.cpp
 		tests/ui/test_app_controller.cpp
 		tests/ui/test_documents.cpp
+		tests/ui/test_ui_state.cpp
 )
 # tests/ holds shared test helpers (temp_data.h).
 target_include_directories(tests PRIVATE tests)

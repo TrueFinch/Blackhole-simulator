@@ -639,6 +639,7 @@ namespace {
 		if (ImGui::Button("Save styles", {-1.f, 0.f})) {
 			controller.saveStyles();
 		}
+		ImGui::SetItemTooltip("Ctrl+S on this tab; Ctrl+Shift+S saves everything");
 	}
 
 	void drawSettingsTab(UiModule::AppController& controller) {
@@ -663,6 +664,7 @@ namespace {
 		if (ImGui::Button("Save settings", {-1.f, 0.f})) {
 			controller.saveSettings();
 		}
+		ImGui::SetItemTooltip("Ctrl+S on this tab; Ctrl+Shift+S saves everything");
 	}
 
 	// Tab label with an asterisk while the document is dirty; the part after ### keeps the ID stable
@@ -681,7 +683,7 @@ namespace {
 	}
 } // namespace
 
-void UiModule::drawEditorPanel(AppController& controller) {
+void UiModule::drawEditorPanel(AppController& controller, UiState& state) {
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(
 		{viewport->WorkPos.x + kPanelMargin, viewport->WorkPos.y + kOverlayHeight},
@@ -691,16 +693,19 @@ void UiModule::drawEditorPanel(AppController& controller) {
 	if (ImGui::Begin("Editor", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
 		if (ImGui::BeginTabBar("##editorTabs")) {
 			if (ImGui::BeginTabItem(tabLabel("Scene", controller.sceneDoc().dirty(), "scene").c_str())) {
+				state.editorTab = UiState::EditorTab::Scene;
 				drawSceneToolbar(controller);
 				scrollingContent([&] { drawSceneTab(controller); });
 				ImGui::EndTabItem();
 			}
 			if (ImGui::BeginTabItem(tabLabel("Styles", controller.stylesDoc().dirty(), "styles").c_str())) {
+				state.editorTab = UiState::EditorTab::Styles;
 				drawStylesToolbar(controller);
 				scrollingContent([&] { drawStylesTab(controller); });
 				ImGui::EndTabItem();
 			}
 			if (ImGui::BeginTabItem(tabLabel("Settings", controller.settingsDoc().dirty(), "settings").c_str())) {
+				state.editorTab = UiState::EditorTab::Settings;
 				scrollingContent([&] { drawSettingsTab(controller); });
 				ImGui::EndTabItem();
 			}

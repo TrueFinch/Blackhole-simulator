@@ -60,6 +60,7 @@ namespace {
 		if (ImGui::Button("Save", {half, 0.f})) {
 			UiModule::requestSave(controller, state, false);
 		}
+		ImGui::SetItemTooltip("Ctrl+S on the Scene tab of the editor; Ctrl+Shift+S saves everything");
 		ImGui::SameLine();
 		if (ImGui::Button("Save as...", {half, 0.f})) {
 			state.openSaveAs = true;

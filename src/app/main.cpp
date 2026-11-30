@@ -76,7 +76,7 @@ int main(int argc, char** argv) {
 			UiModule::drawLabels(simulation.scene(), fit, fb);
 			UiModule::handleHotkeys(controller, uiState, imgui.wantsKeyboard());
 			UiModule::drawControlPanel(controller, uiState);
-			UiModule::drawEditorPanel(controller);
+			UiModule::drawEditorPanel(controller, uiState);
 			imgui.endFrame(); // before the swap
 			engine.endFrame();
 		}

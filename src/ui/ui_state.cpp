@@ -60,3 +60,30 @@ void UiModule::finishSave(AppController& controller, UiState& state, bool contin
 		state.pending = UiState::Pending::None; // the error stays visible in the panel
 	}
 }
+
+void UiModule::requestSaveTab(AppController& controller, UiState& state, UiState::EditorTab tab) {
+	switch (tab) {
+		case UiState::EditorTab::Scene:
+			if (controller.sceneDoc().dirty()) {
+				requestSave(controller, state, false);
+			}
+			break;
+		case UiState::EditorTab::Styles:
+			if (controller.stylesDoc().dirty()) {
+				controller.saveStyles();
+			}
+			break;
+		case UiState::EditorTab::Settings:
+			if (controller.settingsDoc().dirty()) {
+				controller.saveSettings();
+			}
+			break;
+	}
+}
+
+void UiModule::requestSaveAll(AppController& controller, UiState& state) {
+	// Styles and settings first: the scenario may stop at the comments warning
+	requestSaveTab(controller, state, UiState::EditorTab::Styles);
+	requestSaveTab(controller, state, UiState::EditorTab::Settings);
+	requestSaveTab(controller, state, UiState::EditorTab::Scene);
+}

@@ -14,6 +14,7 @@ namespace UiModule {
 	// Hotkeys and buttons go through the request* functions so both open the same modals.
 	struct UiState {
 		enum class Pending { None, SelectScenario, Reload };
+		enum class EditorTab { Scene, Styles, Settings };
 
 		Pending pending = Pending::None; // action waiting for the answer of the confirm modal
 		std::string pendingScenario;
@@ -24,6 +25,7 @@ namespace UiModule {
 		bool saveAsOverwrite = false; // the name exists: asking to overwrite
 		std::string saveAsName;
 		int seekStep = 0; // follows the current step while the field is not being edited
+		EditorTab editorTab = EditorTab::Scene; // the open tab of the editor, set while drawing it
 	};
 
 	// Switches the scenario now, or asks first when the scene has unsaved edits
@@ -41,4 +43,11 @@ namespace UiModule {
 
 	// Saves without the comments warning (it was confirmed or not needed)
 	void finishSave(AppController& controller, UiState& state, bool continuePending);
+
+	// Saves the document of an editor tab if it has unsaved edits (Ctrl+S); the scenario goes
+	// through requestSave, so the comments warning still shows
+	void requestSaveTab(AppController& controller, UiState& state, UiState::EditorTab tab);
+
+	// Saves every document that has unsaved edits (Ctrl+Shift+S), the scenario as above
+	void requestSaveAll(AppController& controller, UiState& state);
 } // namespace UiModule
