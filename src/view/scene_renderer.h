@@ -32,7 +32,7 @@ namespace ViewModule {
 		std::vector<RenderModule::ColoredPoint> m_labelMarkers;
 		std::vector<RenderModule::ColoredPoint> m_trailVertices;
 
-		static void drawBlackHole(RenderModule::RenderEngine& engine);
+		void drawBlackHole(RenderModule::RenderEngine& engine);
 
 		void drawRays(RenderModule::RenderEngine& engine, const SimulationModule::Simulation& simulation);
 

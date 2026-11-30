@@ -41,13 +41,13 @@ void ViewModule::SceneRenderer::draw(RenderModule::RenderEngine& engine,
 									const SimulationModule::Simulation& simulation, float time) {
 	// Back to front
 	m_starfield.draw(engine, time);
-	drawBlackHole(engine);
 	drawMarkers(engine, simulation);
 	drawLabels(engine, simulation);
 	drawRays(engine, simulation);
+	drawBlackHole(engine);
 }
 
-void ViewModule::SceneRenderer::drawBlackHole(RenderModule::RenderEngine& engine) {
+void ViewModule::SceneRenderer::drawBlackHole(RenderModule::RenderEngine& engine) { // NOLINT(*-convert-member-functions-to-static)
 	using namespace PhysicsModule;
 	constexpr glm::vec2 center{0.f, 0.f};
 	// Event horizon (filled black circle)
