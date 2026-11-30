@@ -54,6 +54,7 @@ void main() {
 
 	GLuint linkProgram(const char* vertexSource, const char* fragmentSource) {
 		const GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
+		// ReSharper disable once CppInitializedValueIsAlwaysRewritten
 		GLuint fragment = 0;
 		try {
 			fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
@@ -88,10 +89,6 @@ void main() {
 		return {center.x + radius * std::cos(angle), center.y + radius * std::sin(angle)};
 	}
 
-	void setColor(const RenderModule::Color& color) {
-		glColor4f(color.r, color.g, color.b, color.a);
-	}
-
 	void GLAPIENTRY onGlDebugMessage(GLenum /*source*/, GLenum /*type*/, GLuint /*id*/,
 									const GLenum severity, GLsizei /*length*/, const GLchar* message,
 									const void* /*userParam*/) {
@@ -113,6 +110,18 @@ RenderModule::RenderEngine::GlfwContext::GlfwContext() {
 
 RenderModule::RenderEngine::GlfwContext::~GlfwContext() {
 	glfwTerminate();
+}
+
+void RenderModule::RenderEngine::drawVertices(unsigned int mode, std::span<const ColoredPoint> vertices) const {
+	if (vertices.empty()) {
+		return;
+	}
+	glUseProgram(m_program);
+	glBindVertexArray(m_vao);
+	glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+	glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size_bytes()), vertices.data(),
+				 GL_STREAM_DRAW);
+	glDrawArrays(mode, 0, static_cast<GLsizei>(vertices.size()));
 }
 
 RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view title)
@@ -205,17 +214,14 @@ RenderModule::RenderEngine::~RenderEngine() {
 	glDeleteProgram(m_program);
 }
 
-void RenderModule::RenderEngine::beginFrame(const glm::mat4& projection) { // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::beginFrame(const glm::mat4& projection) const { // NOLINT(*-convert-member-functions-to-static)
 	// Clear screen with the background color
 	glClearColor(kBackgroundColor.r, kBackgroundColor.g, kBackgroundColor.b, kBackgroundColor.a);
 	glClear(GL_COLOR_BUFFER_BIT);
 
-	// todo glMatrixMode, glLoadMatrixf, glBegin/glVertex/glColor is legacy API -> replace later
 	// Map world coordinates onto the viewport
-	glMatrixMode(GL_PROJECTION);
-	glLoadMatrixf(&projection[0][0]);
-	glMatrixMode(GL_MODELVIEW);
-	glLoadIdentity();
+	glUseProgram(m_program);
+	glUniformMatrix4fv(m_projectionLocation, 1, GL_FALSE, &projection[0][0]);
 }
 
 void RenderModule::RenderEngine::endFrame() const {
@@ -233,72 +239,55 @@ float RenderModule::RenderEngine::time() {
 	return static_cast<float>(glfwGetTime());
 }
 
-void RenderModule::RenderEngine::drawFilledCircle( // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::drawFilledCircle(
 	glm::vec2 center, float radius, const Color& color, int segments
 ) {
-	setColor(color);
-	glBegin(GL_TRIANGLE_FAN);
-	glVertex2f(center.x, center.y);
+	m_scratch.clear();
+	m_scratch.push_back({center, color});
 	for (auto i = 0; i <= segments; ++i) {
-		const auto p = pointOnCircle(center, radius, i, segments);
-		glVertex2f(p.x, p.y);
+		m_scratch.push_back({pointOnCircle(center, radius, i, segments), color});
 	}
-	glEnd();
+	drawVertices(GL_TRIANGLE_FAN, m_scratch);
 }
 
-void RenderModule::RenderEngine::drawCircleOutline( // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::drawCircleOutline(
 	glm::vec2 center, float radius, const Color& color, float lineWidth, int segments
 ) {
-	setColor(color);
+	m_scratch.clear();
 	glLineWidth(lineWidth);
-	glBegin(GL_LINE_LOOP);
 	for (auto i = 0; i < segments; ++i) {
-		const auto p = pointOnCircle(center, radius, i, segments);
-		glVertex2f(p.x, p.y);
+		m_scratch.push_back({pointOnCircle(center, radius, i, segments), color});
 	}
-	glEnd();
+	drawVertices(GL_LINE_LOOP, m_scratch);
 }
 
 void RenderModule::RenderEngine::drawDashedCircle( // NOLINT(*-convert-member-functions-to-static)
 	glm::vec2 center, float radius, const Color& color, float lineWidth, int segments
 ) {
-	setColor(color);
+	m_scratch.clear();
 	glLineWidth(lineWidth);
-	glBegin(GL_LINES);
 	// Draw every other segment to create dashes
 	for (auto i = 0; i < segments; i += 2) {
-		const auto p1 = pointOnCircle(center, radius, i, segments);
-		const auto p2 = pointOnCircle(center, radius, i + 1, segments);
-		glVertex2f(p1.x, p1.y);
-		glVertex2f(p2.x, p2.y);
+		m_scratch.push_back({pointOnCircle(center, radius, i, segments), color});
+		m_scratch.push_back({pointOnCircle(center, radius, i + 1, segments), color});
 	}
-	glEnd();
+	drawVertices(GL_LINES, m_scratch);
 }
 
-void RenderModule::RenderEngine::drawPoint(glm::vec2 pos, float size, const Color& color) {
+void RenderModule::RenderEngine::drawPoint(glm::vec2 pos, float size, const Color& color) const {
 	const ColoredPoint point{pos, color};
 	drawPoints({&point, 1}, size);
 }
 
-void RenderModule::RenderEngine::drawPoints(std::span<const ColoredPoint> points, float size) { // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::drawPoints(std::span<const ColoredPoint> points, float size) const { // NOLINT(*-convert-member-functions-to-static)
 	glPointSize(size);
-	glBegin(GL_POINTS);
-	for (const auto& [pos, color]: points) {
-		setColor(color);
-		glVertex2f(pos.x, pos.y);
-	}
-	glEnd();
+	drawVertices(GL_POINTS, points);
 }
 
-void RenderModule::RenderEngine::drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth) { // NOLINT(*-convert-member-functions-to-static)
+void RenderModule::RenderEngine::drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth) const { // NOLINT(*-convert-member-functions-to-static)
 	if (vertices.size() < 2) {
 		return;
 	}
 	glLineWidth(lineWidth);
-	glBegin(GL_LINE_STRIP);
-	for (const auto& [pos, color]: vertices) {
-		setColor(color);
-		glVertex2f(pos.x, pos.y);
-	}
-	glEnd();
+	drawVertices(GL_LINE_STRIP, vertices);
 }

@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <vector>
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -40,7 +41,7 @@ namespace RenderModule {
 		~RenderEngine();
 
 		// Clear the screen and use the projection to map world coordinates onto the window
-		void beginFrame(const glm::mat4& projection);
+		void beginFrame(const glm::mat4& projection) const;
 
 		// Current framebuffer size in pixels, kept up to date by the resize callback
 		[[nodiscard]] glm::ivec2 framebufferSize() const { return m_framebufferSize; }
@@ -66,12 +67,12 @@ namespace RenderModule {
 		void drawDashedCircle(glm::vec2 center, float radius, const Color& color, float lineWidth,
 							int segments = 100);
 
-		void drawPoint(glm::vec2 pos, float size, const Color& color);
+		void drawPoint(glm::vec2 pos, float size, const Color& color) const;
 
-		void drawPoints(std::span<const ColoredPoint> points, float size);
+		void drawPoints(std::span<const ColoredPoint> points, float size) const;
 
 		// Polyline with a color per vertex (interpolated along the segments)
-		void drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth);
+		void drawLineStrip(std::span<const ColoredPoint> vertices, float lineWidth) const;
 
 	private:
 		static constexpr Color kBackgroundColor{0.06f, 0.06f, 0.08f, 1.0f};
@@ -86,6 +87,11 @@ namespace RenderModule {
 			~GlfwContext();
 		};
 
+		// Uploads the vertices and draws them; mode is a GL primitive type (GL_LINE_STRIP, ...)
+		void drawVertices(unsigned int mode, std::span<const ColoredPoint> vertices) const;
+
+		// Reused vertex storage for primitives built on the CPU (circles)
+		std::vector<ColoredPoint> m_scratch;
 		// Declared before m_window so glfwTerminate runs after the window is destroyed
 		// Do not change order
 		GlfwContext m_glfw;
