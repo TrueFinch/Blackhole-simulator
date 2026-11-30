@@ -93,7 +93,8 @@ void main() {
 	}
 
 	void GLAPIENTRY onGlDebugMessage(GLenum /*source*/, GLenum /*type*/, GLuint /*id*/,
-		const GLenum severity, GLsizei /*length*/, const GLchar* message, const void* /*userParam*/) {
+									const GLenum severity, GLsizei /*length*/, const GLchar* message,
+									const void* /*userParam*/) {
 		if (severity == GL_DEBUG_SEVERITY_NOTIFICATION) {
 			return;
 		}
@@ -116,8 +117,9 @@ RenderModule::RenderEngine::GlfwContext::~GlfwContext() {
 
 RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view title)
 	: m_window(nullptr, &glfwDestroyWindow) {
-	// verify type for m_program is valid
-	static_assert(std::is_same_v<GLuint, unsigned int>);
+	static_assert(std::is_same_v<GLuint, unsigned int>, "GLuint must be unsigned int");
+	static_assert(sizeof(ColoredPoint) == 6 * sizeof(float),
+				"ColoredPoint must be tightly packed: it is uploaded to the GPU as is");
 #ifndef NDEBUG
 	glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GL_TRUE);
 #endif
@@ -176,9 +178,30 @@ RenderModule::RenderEngine::RenderEngine(int width, int height, std::string_view
 
 	m_program = linkProgram(kVertexShader, kFragmentShader);
 	m_projectionLocation = glGetUniformLocation(m_program, "uProjection");
+
+	// buffer and vertex array must inited after program
+	glGenVertexArrays(1, &m_vao);
+	glGenBuffers(1, &m_vbo);
+
+	glBindVertexArray(m_vao);  // from here on, attribute setup is recorded into m_vao
+	glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+
+	constexpr auto kStride = static_cast<GLsizei>(sizeof(ColoredPoint));
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, kStride,
+						  reinterpret_cast<const void*>(offsetof(ColoredPoint, pos)));
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, kStride,
+						  reinterpret_cast<const void*>(offsetof(ColoredPoint, color)));
+
+	glBindVertexArray(0);
 }
 
 RenderModule::RenderEngine::~RenderEngine() {
+	// buffer and vertex array must be deleted before program
+	glDeleteBuffers(1, &m_vbo);
+	glDeleteVertexArrays(1, &m_vao);
+
 	glDeleteProgram(m_program);
 }
 

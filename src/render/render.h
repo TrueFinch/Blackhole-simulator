@@ -94,5 +94,8 @@ namespace RenderModule {
 
 		unsigned int m_program = 0;      // GLuint
 		int m_projectionLocation = -1;   // GLint
+
+		unsigned int m_vao = 0;
+		unsigned int m_vbo = 0;
 	};
 } // namespace RenderModule
