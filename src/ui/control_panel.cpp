@@ -191,7 +191,7 @@ void UiModule::drawControlPanel(AppController& controller, UiState& state) {
 	);
 	ImGui::SetNextWindowSize({kPanelWidth, 0.f}, ImGuiCond_FirstUseEver);
 	// Even a collapsed window must run the popup code below: Begin returning false only means "skip the contents"
-	if (ImGui::Begin("Controls", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+	if (ImGui::Begin("Controls")) {
 		drawScenarioCombo(controller, state);
 
 		if (buttonWithKey("Restart", "R")) {

@@ -22,10 +22,12 @@ namespace SceneModule {
 
 		[[nodiscard]] std::filesystem::path scenarios() const { return root / "scenarios"; }
 
-		// Per-machine UI state written by the app itself (not in git): the window size
+		// Per-machine UI state written by the app itself (not in git): the window size, imgui.ini
 		[[nodiscard]] std::filesystem::path localState() const { return root / "config" / "local"; }
 
 		[[nodiscard]] std::filesystem::path windowState() const { return localState() / "window.toml"; }
+
+		[[nodiscard]] std::filesystem::path imguiIni() const { return localState() / "imgui.ini"; }
 
 		[[nodiscard]] std::filesystem::path scenario(std::string_view name) const {
 			return scenarios() / utf8ToPath(std::string(name) + ".toml");

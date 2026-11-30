@@ -93,5 +93,5 @@ cmake-build-*/
 out/
 
 ### Blackhole simulator
-# Per-machine UI state written by the app: window size
+# Per-machine UI state written by the app: window size, imgui.ini
 config/local/

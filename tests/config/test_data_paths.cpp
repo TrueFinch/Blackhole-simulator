@@ -20,6 +20,7 @@ TEST_CASE("Data paths come from the first argument or the default root") {
 	CHECK(fromArg.settings() == root / "config" / "settings.toml");
 	CHECK(fromArg.styles() == root / "config" / "styles.toml");
 	CHECK(fromArg.windowState() == root / "config" / "local" / "window.toml");
+	CHECK(fromArg.imguiIni() == root / "config" / "local" / "imgui.ini");
 
 	CHECK(SceneModule::dataPathsFromArgs(1, withoutArg).root == std::filesystem::path(BLACKHOLE_DATA_DIR));
 }

@@ -27,11 +27,19 @@ namespace {
 	};
 } // namespace
 
-UiModule::ImGuiLayer::ImGuiLayer(GLFWwindow* window, const std::filesystem::path& fontPath) {
+UiModule::ImGuiLayer::ImGuiLayer(
+	GLFWwindow* window, const std::filesystem::path& fontPath, const std::filesystem::path& iniPath
+) : m_iniPath(iniPath.string()) {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
-	io.IniFilename = nullptr; // no imgui.ini next to the executable
+	// imgui reads the file on the first frame and writes it every few seconds and on shutdown, but
+	// does not create the folder
+	if (std::error_code ec; !std::filesystem::create_directories(iniPath.parent_path(), ec) && ec) {
+		std::cerr << "Cannot create " << iniPath.parent_path().string() << ": " << ec.message()
+				<< ", window positions will not be kept\n";
+	}
+	io.IniFilename = m_iniPath.c_str();
 	ImGui::StyleColorsDark();
 
 	if (std::error_code ec; std::filesystem::exists(fontPath, ec)) {

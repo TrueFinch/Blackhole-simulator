@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
 		}
 
 		RenderEngine engine(window.width, window.height, "2D Black Hole Simulator");
-		UiModule::ImGuiLayer imgui(engine.nativeWindow(), BLACKHOLE_FONT_PATH);
+		UiModule::ImGuiLayer imgui(engine.nativeWindow(), BLACKHOLE_FONT_PATH, paths.imguiIni());
 		auto sceneRenderer = std::make_unique<SceneRenderer>(settings.view.stars, settings.world);
 		SceneModule::Settings lastSettings = settings;
 		UiModule::UiState uiState;

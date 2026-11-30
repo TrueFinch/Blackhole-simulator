@@ -690,7 +690,7 @@ void UiModule::drawEditorPanel(AppController& controller, UiState& state) {
 		ImGuiCond_FirstUseEver
 	);
 	ImGui::SetNextWindowSize(kEditorSize, ImGuiCond_FirstUseEver);
-	if (ImGui::Begin("Editor", nullptr, ImGuiWindowFlags_NoSavedSettings)) {
+	if (ImGui::Begin("Editor")) {
 		if (ImGui::BeginTabBar("##editorTabs")) {
 			if (ImGui::BeginTabItem(tabLabel("Scene", controller.sceneDoc().dirty(), "scene").c_str())) {
 				state.editorTab = UiState::EditorTab::Scene;
