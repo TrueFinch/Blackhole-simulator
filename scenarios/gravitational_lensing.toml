@@ -1,0 +1,88 @@
+name = 'Gravitational lensing'
+description = '''Light from a star bends around the black hole: into the observer, past it, once around the hole, back to the star
+The star and the observer are on opposite sides of the black hole, 7 rs from it. All emitters sit
+at the star; the paired ones (rays = 2, angle = 0) send one ray above and one below, at +-spread/2:
+  1. -18..18 deg, 7 rays  fall into the black hole (impact parameter below 3*sqrt(3)/2 rs)
+  2. +-30.2 deg           bend by ~60 deg and reach the observer
+  3. +-28.5 deg           bend more and cross before the observer (x ~ 5.2)
+     +-30.8 deg           bend less and cross behind it (x ~ 7.9)
+  4. +-21.578 deg         wind once around the black hole (~403 deg) and reach the observer
+  5. +-21.873 deg         turn around (~224 deg) and come back to the star
+4 and 5 skim the photon sphere: 0.001 deg moves them by ~0.5 rs, and they depend on dlambda and
+float precision (tests/scene/test_data_files.cpp checks them); 1-3 are not sensitive.
+'''
+
+[[emitter]]
+angle = 0.0
+cooldown = '4s'
+pos = [ -7.0, 0.0 ]
+rays = 7
+spread = 0.628318548
+start = '1s'
+style = 'rainbow'
+type = 'cone'
+
+[[emitter]]
+angle = 0.0
+cooldown = '4s'
+marker = false
+pos = [ -7.0, 0.0 ]
+rays = 2
+spread = 1.05417883
+start = '1s'
+style = 'rainbow'
+type = 'cone'
+
+[[emitter]]
+angle = 0.0
+cooldown = '4s'
+marker = false
+pos = [ -7.0, 0.0 ]
+rays = 2
+spread = 0.994837701
+start = '1s'
+style = 'rainbow'
+type = 'cone'
+
+[[emitter]]
+angle = 0.0
+cooldown = '4s'
+marker = false
+pos = [ -7.0, 0.0 ]
+rays = 2
+spread = 1.07512283
+start = '1s'
+style = 'rainbow'
+type = 'cone'
+
+[[emitter]]
+angle = 0.0
+cooldown = '4s'
+marker = false
+pos = [ -7.0, 0.0 ]
+rays = 2
+spread = 0.7532143
+start = '1s'
+style = 'rainbow'
+type = 'cone'
+
+[[emitter]]
+angle = 0.0
+cooldown = '4s'
+marker = false
+pos = [ -7.0, 0.0 ]
+rays = 2
+spread = 0.763511717
+start = '1s'
+style = 'rainbow'
+type = 'cone'
+
+[[label]]
+color = '#ffffff'
+pos = [ -7.35, -0.4 ]
+text = 'Star'
+
+[[label]]
+color = '#ffffff'
+pos = [ 7.0, 0.0 ]
+text = 'Observer'
