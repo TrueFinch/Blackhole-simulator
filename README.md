@@ -6,7 +6,7 @@ A 2D black hole visualization: light rays are traced through Schwarzschild space
 with modern OpenGL. You can watch rays fall into the black hole, wind around the photon sphere and bend on
 their way past it, and build your own scenes in the built-in editor without touching code.
 
-<!-- TODO: demo GIF, e.g. ![Gravitational lensing](docs/media/demo.gif) -->
+![Gravitational lensing: light from a star reaches the observer along several paths](docs/media/demo.gif)
 
 ## Features
 
